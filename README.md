@@ -25,6 +25,6 @@ bpyenv/bin/python tools/blender/build_battlefield.py godot/assets/env/battlefiel
 node tools/sprites/build.js
 # 웹 빌드 (모바일 브라우저 플레이)
 godot --headless --path godot --export-release "Web" ../build/web/index.html
-# 안드로이드 APK (Android SDK 필요)
+# 안드로이드 APK (Android SDK 34 + JDK, ~/.config/godot/editor_settings-4.4.tres 에 경로 설정)
 godot --headless --path godot --export-debug "Android" ../build/android/jaegi.apk
 ```
