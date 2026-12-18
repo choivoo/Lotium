@@ -60,6 +60,7 @@ if want('portraits', 0) and os.path.isdir(f'{A}/portraits'):
         if not newer(src, f'{G}/portraits/{id_}_neutral.png'): continue
         rgba = key_magenta(Image.open(src))
         H, W = rgba.shape[:2]
+        rgba[int(H * 0.86):, int(W * 0.9):, 3] = 0   # 생성기 워터마크(✦) 제거
         names = ['neutral', 'smile', 'angry', 'sad']
         cells = [(0, H // 2, 0, W // 2), (0, H // 2, W // 2, W), (H // 2, H, 0, W // 2), (H // 2, H, W // 2, W)]
         for nm, (y0, y1, x0, x1) in zip(names, cells):

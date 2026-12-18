@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/baek_sad.png-8cde8a649893f1f6462e86bd32a61e37
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

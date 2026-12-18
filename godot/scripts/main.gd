@@ -1217,7 +1217,7 @@ func show_dialog(lines: Array, choices: Array, bg := "") -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	w_dialog.add_child(root)
 	# 장 일러스트(CG) 배경
-	var bgp := "res://assets/cg/%s.png" % bg
+	var bgp := "res://assets/cg/%s.jpg" % bg
 	if bg != "" and ResourceLoader.exists(bgp):
 		var bgr := TextureRect.new()
 		bgr.texture = load(bgp)
@@ -1279,7 +1279,7 @@ func show_dialog(lines: Array, choices: Array, bg := "") -> void:
 		var has_por := pt != null
 		panel.offset_left = 20
 		tx.custom_minimum_size.x = 0
-		ps.content_margin_left = 420 if has_por else 30
+		ps.content_margin_left = 480 if has_por else 30
 		if has_por and pt is not AtlasTexture:
 			por.modulate = Color(1, 1, 1, 0); create_tween().tween_property(por, "modulate:a", 1.0, 0.15)
 		for c in btns.get_children(): c.queue_free()
