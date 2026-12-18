@@ -114,9 +114,28 @@ func _new_game() -> void:
 	for u in party: u.node.queue_free()
 	party.clear(); heroes.clear()
 	for id in GameData.START_PARTY: _join(id)
-	stage = 0
+	stage = 0; ups_taken = []
 	_world_reset()
 	_title_screen()
+
+const SAVE_PATH := "user://save.json"
+var ups_taken: Array = []
+
+func _save() -> void:
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify({"v": 1, "stage": stage, "ups": ups_taken}))
+
+func _load_game() -> void:
+	var d = JSON.parse_string(FileAccess.open(SAVE_PATH, FileAccess.READ).get_as_text())
+	if typeof(d) != TYPE_DICTIONARY: _go_world(); return
+	stage = int(d.stage)
+	for i in stage:
+		var st: Dictionary = GameData.STAGES[i]
+		if st.has("join"): _join(st.join)
+	for f in d.ups: _apply_up(f)
+	ups_taken = d.ups
+	for h in heroes: h.hp = h.mhp; h.qi = h.mqi
+	_go_world()
 
 # ================= 3D 월드 =================
 func _build_world() -> void:
@@ -722,9 +741,10 @@ func _spawn_rock(p: Vector2i) -> void:
 	rock_nodes.append(m)
 
 func _victory() -> void:
+	sfx("win")
 	var st: Dictionary = GameData.STAGES[stage]
 	if stage == GameData.STAGES.size() - 1:
-		show_dialog(GameData.ENDING, [["처음부터 다시", _new_game]], "end")
+		show_dialog(GameData.ENDING, [["처음부터 다시", func(): DirAccess.remove_absolute(SAVE_PATH); _new_game()]], "end")
 		return
 	for h in heroes:
 		if h.hp <= 0: h.hp = 1
@@ -734,7 +754,7 @@ func _victory() -> void:
 	picks = picks.slice(0, 3)
 	var choices := []
 	for up in picks:
-		choices.append([up.n + "\n" + up.d, func(): _apply_up(up.f); stage += 1; _go_world()])
+		choices.append([up.n + "\n" + up.d, func(): _apply_up(up.f); ups_taken.append(up.f); stage += 1; _save(); _go_world()])
 	var lines: Array = st.get("after", []).duplicate()
 	lines.append(["narr", "", "승리 — 깨달음을 얻다. 모두 체력 40%·내력 30 회복. 하나를 택하라."])
 	show_dialog(lines, choices)
@@ -762,13 +782,33 @@ func _apply_up(f: String) -> void:
 		"yeon": _unit("yeon").atk += 0.3
 		"hye": var hh := _unit("hye"); hh.mhp += 40; hh.hp += 40; hh.mqi += 20
 
+var mus: AudioStreamPlayer
+var sfxp: Array = []
+var muted := false
+var cur_bgm := ""
+
+func bgm(n: String) -> void:
+	if n == cur_bgm or mus == null: return
+	cur_bgm = n; mus.stream = load("res://assets/audio/bgm_%s.ogg" % n); mus.play()
+
+func sfx(n: String) -> void:
+	for a in sfxp:
+		if not a.playing:
+			a.stream = load("res://assets/audio/%s.wav" % n); a.play(); return
+
+func _saved_stage() -> int:
+	if not FileAccess.file_exists(SAVE_PATH): return 0
+	var d = JSON.parse_string(FileAccess.open(SAVE_PATH, FileAccess.READ).get_as_text())
+	return int(d.stage) if typeof(d) == TYPE_DICTIONARY and d.has("stage") else 0
+
 func _title_screen() -> void:
+	bgm("title")
 	_set_mood(false)
 	broot.visible = false; wroot.visible = true; wcam.current = true
 	w_pos = Vector3(30, 0, -20); w_pos.y = w_height(30, -20)
 	var c := w_pos + Vector3(0, 2, 0)
 	wcam.position = c + Vector3(30, 26, 30); wcam.look_at(c, Vector3.UP)
-	show_dialog([["narr", "", "재기(再起)\n망한 문파 청운문을 다시 일으키고, 원수 혈랑문에게 복수하라.\n\n· 제자를 눌러 푸른 칸으로 이동 → 기술 선택 → 노란 칸의 대상 선택\n· 붉은 칸은 적의 다음 공격 예고. 피하거나, 막거나, 먼저 끊어라.\n· 터치: 대상을 한 번 눌러 확인, 한 번 더 눌러 결정\n· 대륙: 땅을 눌러 이동, 금빛 기둥이 다음 목적지"]], [["시작", _go_world]], "title")
+	show_dialog([["narr", "", "재기(再起)  v1.0\n망한 문파 청운문을 다시 일으키고, 원수 혈랑문에게 복수하라.\n\n· 제자를 눌러 푸른 칸으로 이동 → 기술 선택 → 노란 칸의 대상 선택\n· 붉은 칸은 적의 다음 공격 예고. 피하거나, 막거나, 먼저 끊어라.\n· 터치: 대상을 한 번 눌러 확인, 한 번 더 눌러 결정\n· 대륙: 땅을 눌러 이동, 금빛 기둥이 다음 목적지"]], (([["이어하기 (%d장)" % (_saved_stage() + 1), _load_game]] if _saved_stage() > 0 else []) + [["새 게임", func(): DirAccess.remove_absolute(SAVE_PATH); _go_world()]]), "title")
 
 func _stage_intro() -> void:
 	var st: Dictionary = GameData.STAGES[stage]
@@ -780,6 +820,7 @@ func _stage_intro() -> void:
 	show_dialog(lines, [["전투 개시", func(): _enter_battle()]], "ch%d" % stage)
 
 func _enter_battle() -> void:
+	bgm("battle")
 	in_world = false
 	wroot.visible = false; broot.visible = true
 	cam.current = true
@@ -899,7 +940,7 @@ func _layout() -> void:
 	ip.position = Vector2(12, vs.y - 64 - ip.size.y)
 	w_bar.position = Vector2(12, vs.y - 54)
 	w_world_bar.position = Vector2(12, vs.y - 54)
-	w_confirm.position = Vector2(vs.x - 180, vs.y - 66)
+	w_confirm.position = Vector2(vs.x - 180, vs.y - 156)
 	w_toast.position = Vector2(vs.x / 2 - 300, 86)
 	if w_menu.visible: _place_menu()
 	overlay.queue_redraw()
@@ -915,6 +956,12 @@ func _style(bg: Color, border: Color, bw := 1) -> StyleBoxFlat:
 	return s
 
 func _build_ui() -> void:
+	mus = AudioStreamPlayer.new(); mus.volume_db = -8; add_child(mus)
+	mus.finished.connect(func(): mus.play())
+	for i in 6: var a := AudioStreamPlayer.new(); a.volume_db = -4; add_child(a); sfxp.append(a)
+	var mb := Button.new(); mb.text = "소리 켬"; mb.add_theme_font_override("font", font); mb.toggle_mode = true; mb.position = Vector2(560, 8); mb.custom_minimum_size = Vector2(110, 40)
+	mb.toggled.connect(func(on): muted = on; mb.text = "소리 끔" if on else "소리 켬"; AudioServer.set_bus_mute(0, on))
+	var ml := CanvasLayer.new(); ml.layer = 50; add_child(ml); ml.add_child(mb)
 	ui = CanvasLayer.new()
 	add_child(ui)
 	var th := Theme.new()
@@ -1026,7 +1073,7 @@ func _place_menu() -> void:
 	# 모바일 엄지 위치: 오른쪽 아래 고정
 	var vs := get_viewport().get_visible_rect().size
 	w_menu.size = w_menu.get_combined_minimum_size()
-	w_menu.position = Vector2(vs.x - w_menu.size.x - 12, vs.y - w_menu.size.y - 78)
+	w_menu.position = Vector2(vs.x - w_menu.size.x - 12, vs.y - w_menu.size.y - 168)
 
 func refresh_ui() -> void:
 	# 턴 순서
@@ -1237,7 +1284,7 @@ func show_dialog(lines: Array, choices: Array, bg := "") -> void:
 	ps.set_content_margin_all(18); ps.content_margin_left = 30
 	panel.add_theme_stylebox_override("panel", ps)
 	panel.anchor_left = 0.0; panel.anchor_right = 1.0; panel.anchor_top = 1.0; panel.anchor_bottom = 1.0
-	panel.offset_left = 20; panel.offset_right = -20; panel.offset_top = -190; panel.offset_bottom = -14
+	panel.offset_left = 20; panel.offset_right = -20; panel.offset_top = -280; panel.offset_bottom = -104
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(panel)
 	var v := VBoxContainer.new()
@@ -1266,7 +1313,7 @@ func show_dialog(lines: Array, choices: Array, bg := "") -> void:
 	var sl := [null]
 	sl[0] = func():
 		var ln: Array = lines[idx[0]]
-		panel.offset_top = -190
+		panel.offset_top = -280
 		var who: String = GameData.SPEAKER.get(ln[0], "")
 		nm.text = who; tag.visible = who != ""
 		tx.text = ln[2]
@@ -1285,7 +1332,7 @@ func show_dialog(lines: Array, choices: Array, bg := "") -> void:
 		for c in btns.get_children(): c.queue_free()
 		if idx[0] < lines.size() - 1:
 			var nb := Button.new(); nb.text = "다음 ▶"; nb.custom_minimum_size = Vector2(140, 46)
-			nb.pressed.connect(func(): idx[0] += 1; sl[0].call())
+			nb.pressed.connect(func(): sfx("click"); idx[0] += 1; sl[0].call())
 			btns.add_child(nb)
 		else:
 			for ch in choices:
@@ -1424,6 +1471,7 @@ func _world_party_sprites() -> void:
 		w_sprites.append(s)
 
 func _go_world() -> void:
+	bgm("world")
 	in_world = true; busy = false
 	broot.visible = false; wroot.visible = true
 	for u in party: u.node.visible = false
@@ -1597,6 +1645,7 @@ const SKILL_FX := {"slash": "slash", "dash": "ice", "fin": "slash", "dagger": "h
 var cut_layer: CanvasLayer
 
 func cutin(id: String, title: String, color := Color("d23a2a")) -> void:
+	sfx("ult")
 	if cut_layer == null:
 		cut_layer = CanvasLayer.new(); cut_layer.layer = 5; add_child(cut_layer)
 	var vs := get_viewport().get_visible_rect().size
@@ -1644,6 +1693,7 @@ func cutin(id: String, title: String, color := Color("d23a2a")) -> void:
 	root.queue_free()
 
 func spawn_fx(name: String, pos: Vector3, size := 1.8) -> void:
+	sfx("heal" if name == "heal" else ("hit" if name in ["hit", "blood"] else "slash"))
 	var tp := "res://assets/vfx/%s.png" % name
 	if not ResourceLoader.exists(tp): return
 	var meta: Dictionary = JSON.parse_string(FileAccess.open("res://assets/vfx/%s.json" % name, FileAccess.READ).get_as_text())
