@@ -1,0 +1,1074 @@
+extends Node3D
+## 재기(再起) — 전투 씬. 3D 전장(Blender) + 2D 도트 캐릭터(Sprite3D 빌보드) + 터치 UI.
+
+const N := 8
+const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const FRAME := 64
+const FONT_PATH := "res://assets/fonts/Galmuri11.ttf"
+const FONT_BOLD_PATH := "res://assets/fonts/Galmuri11-Bold.ttf"
+
+class Unit:
+	var id := ""
+	var name := ""
+	var title := ""
+	var hero := false
+	var hp := 0
+	var mhp := 0
+	var qi := 0
+	var mqi := 0
+	var mv := 3
+	var atk := 1.0
+	var mom := 0
+	var max_mom := 0
+	var skills: Array = []
+	var pos := Vector2i.ZERO
+	var lv := 1
+	var dmg := 0
+	var heavy := 0
+	var shape := ""
+	var ranged := false
+	var big := false
+	var boss := false
+	var stun := 0
+	var bleed := 0
+	var bleed_d := 0.0
+	var guard := false
+	var counter := false
+	var moved := false
+	var acted := false
+	var prev = null
+	var plan: Dictionary = {}
+	var taunt: Unit = null
+	var heavy_tog := false
+	var p2 := false
+	var node: Sprite3D
+	var tex: Texture2D
+	var portrait: AtlasTexture
+
+var heroes: Array = []
+var foes: Array = []
+var rocks: Array = []
+var rock_nodes: Array = []
+var stage := 0
+var turn := 1
+var sel: Unit = null
+var mode := ""
+var hover = null          # Vector2i 또는 null
+var busy := true
+var logs: Array = []
+var popups: Array = []     # {pos: Vector3, text, color, life}
+var shake := 0.0
+var cam_yaw := 45.0
+var cam_zoom := 1.0
+
+var cam: Camera3D
+var env: WorldEnvironment
+var sun: DirectionalLight3D
+var tiles: Dictionary = {}  # Vector2i -> MeshInstance3D
+var font: Font
+var font_b: Font
+var ui: CanvasLayer
+var overlay: Control
+var w_order: HBoxContainer
+var w_party: VBoxContainer
+var w_menu: PanelContainer
+var w_menu_box: VBoxContainer
+var w_preview: Label
+var w_info: RichTextLabel
+var w_confirm: Button
+var w_dialog: PanelContainer
+var w_toast: Label
+var w_bar: HBoxContainer
+var anim_t := 0.0
+
+# ================= 시작 =================
+func _ready() -> void:
+	randomize()
+	font = load(FONT_PATH)
+	font_b = load(FONT_BOLD_PATH)
+	_build_world()
+	_build_ui()
+	_new_game()
+
+func _new_game() -> void:
+	heroes.clear()
+	for h in GameData.HEROES:
+		var u := Unit.new()
+		u.id = h.id; u.name = h.name; u.title = h.title; u.hero = true
+		u.hp = h.hp; u.mhp = h.hp; u.qi = h.qi; u.mqi = h.mqi; u.mv = h.mv
+		u.max_mom = h.get("max_mom", 0); u.skills = h.skills
+		_make_sprite(u)
+		heroes.append(u)
+	stage = 0
+	_title_screen()
+
+# ================= 3D 월드 =================
+func _build_world() -> void:
+	var scene: PackedScene = load("res://assets/env/battlefield.glb")
+	add_child(scene.instantiate())
+	cam = Camera3D.new()
+	cam.fov = 34.0
+	add_child(cam)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.rotation_degrees = Vector3(-52, -30, 0)
+	add_child(sun)
+	env = WorldEnvironment.new()
+	env.environment = Environment.new()
+	add_child(env)
+	# 격자 하이라이트 판
+	for x in N:
+		for y in N:
+			var m := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = Vector2(0.94, 0.94)
+			m.mesh = pm
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color = Color(1, 1, 1, 0.06)
+			m.material_override = mat
+			m.position = Vector3(x + 0.5, 0.012, y + 0.5)
+			add_child(m)
+			tiles[Vector2i(x, y)] = m
+	_place_camera()
+
+func _set_mood(night: bool) -> void:
+	var e := env.environment
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	if night:
+		sm.sky_top_color = Color("1a1d3a"); sm.sky_horizon_color = Color("4a3d62")
+		sm.ground_horizon_color = Color("3a3150"); sm.ground_bottom_color = Color("15142a")
+		sun.light_color = Color("9fb2ff"); sun.light_energy = 0.55
+		e.ambient_light_color = Color("5a5a8a"); e.ambient_light_energy = 0.7
+		e.fog_light_color = Color("3a3458")
+	else:
+		sm.sky_top_color = Color("4f8f92"); sm.sky_horizon_color = Color("bcd9cf")
+		sm.ground_horizon_color = Color("a9c9bf"); sm.ground_bottom_color = Color("6f9a90")
+		sun.light_color = Color("fff1d8"); sun.light_energy = 1.1
+		e.ambient_light_color = Color("bcd6cf"); e.ambient_light_energy = 0.6
+		e.fog_light_color = Color("c4ddd4")
+	sky.sky_material = sm
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.fog_enabled = true
+	e.fog_density = 0.0035
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 1.05
+
+func _place_camera() -> void:
+	var center := Vector3(4.3, 0.6, 4.3)
+	var dist := 17.5 * cam_zoom
+	var pitch := deg_to_rad(33.0)
+	var yaw := deg_to_rad(cam_yaw)
+	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+	cam.position = center + off
+	cam.look_at(center, Vector3.UP)
+
+func _make_sprite(u: Unit) -> void:
+	u.tex = load("res://assets/sprites/%s.png" % u.id)
+	var s := Sprite3D.new()
+	s.texture = u.tex
+	s.hframes = 4
+	s.pixel_size = 0.024 if not u.big else 0.03
+	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.shaded = false
+	s.offset = Vector2(0, FRAME / 2 - 1)
+	s.flip_h = not u.hero
+	# 그림자
+	var sh := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.32; cm.bottom_radius = 0.32; cm.height = 0.01
+	sh.mesh = cm
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(0, 0, 0, 0.35)
+	sh.material_override = smat
+	sh.position.y = 0.015
+	s.add_child(sh)
+	u.node = s
+	add_child(s)
+	var at := AtlasTexture.new()
+	at.atlas = u.tex
+	at.region = Rect2(12, 0, 32, 32)
+	u.portrait = at
+
+func tile_world(p: Vector2i) -> Vector3:
+	return Vector3(p.x + 0.5, 0.0, p.y + 0.5)
+
+# ================= 판 유틸 =================
+func alive_units() -> Array:
+	return (heroes + foes).filter(func(u): return u.hp > 0)
+
+func unit_at(p: Vector2i) -> Unit:
+	for u in alive_units():
+		if u.pos == p: return u
+	return null
+
+func in_b(p: Vector2i) -> bool:
+	return p.x >= 0 and p.y >= 0 and p.x < N and p.y < N
+
+func is_free(p: Vector2i) -> bool:
+	return in_b(p) and not rocks.has(p) and unit_at(p) == null
+
+func dist(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
+
+func reach(u: Unit, mv: int, block := {}) -> Array:
+	var seen := {u.pos: 0}
+	var q := [u.pos]
+	var out := []
+	while q.size() > 0:
+		var c: Vector2i = q.pop_front()
+		var d: int = seen[c]
+		if d == mv: continue
+		for dd in D4:
+			var n: Vector2i = c + dd
+			if seen.has(n) or not in_b(n) or rocks.has(n): continue
+			var o := unit_at(n)
+			if o and o.hero != u.hero: continue
+			seen[n] = d + 1
+			q.append(n)
+			if o == null and not block.has(n): out.append(n)
+	return out
+
+# ================= 연출 =================
+func toast(t: String) -> void:
+	logs.append("— " + t)
+	w_toast.text = t
+	w_toast.visible = true
+	w_toast.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(1.8)
+	tw.tween_property(w_toast, "modulate:a", 0.0, 0.4)
+
+func pop(u: Unit, t: String, c: Color) -> void:
+	popups.append({"pos": u.node.position + Vector3(0, 1.7 if not u.big else 2.1, 0), "text": t, "color": c, "life": 1.0})
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func move_unit(u: Unit, p: Vector2i) -> void:
+	u.pos = p
+	var tw := create_tween()
+	tw.tween_property(u.node, "position", tile_world(p), 0.22).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+
+func lunge(u: Unit, target: Vector2i) -> void:
+	u.node.frame = 2
+	var base := tile_world(u.pos)
+	var dir := (tile_world(target) - base).normalized() * 0.35
+	var tw := create_tween()
+	tw.tween_property(u.node, "position", base + dir, 0.08)
+	tw.tween_property(u.node, "position", base, 0.14)
+	tw.tween_callback(func(): u.node.frame = 0)
+
+func hurt(src, t: Unit, amt: float) -> void:
+	if t.hp <= 0: return
+	var a: float = src.atk if src is Unit else 1.0
+	var d := roundi(amt * a)
+	if t.guard: d = roundi(d / 2.0)
+	t.hp = maxi(0, t.hp - d)
+	logs.append("%d턴 · %s → %s : %d 피해" % [turn, src.name if src is Unit else "출혈", t.name, d])
+	shake = minf(0.25, 0.05 + d / 200.0)
+	pop(t, str(d), Color("ff9a8a") if t.hero else Color.WHITE)
+	t.node.frame = 3
+	t.node.modulate = Color(3, 3, 3)
+	var tw := create_tween()
+	tw.tween_property(t.node, "modulate", Color.WHITE, 0.25)
+	tw.tween_callback(func(): if t.hp > 0: t.node.frame = 0)
+	if t.hp == 0:
+		pop(t, "쓰러짐", Color("ffd76a"))
+		t.plan = {}
+		var tw2 := create_tween()
+		tw2.tween_property(t.node, "modulate", Color(1, 1, 1, 0.0), 0.6)
+		tw2.tween_callback(func(): t.node.visible = false)
+	if t.boss and not t.p2 and t.hp > 0 and t.hp < t.mhp / 2:
+		t.p2 = true; t.dmg += 5
+		toast("혈수귀: \"혈랑마공 제2성!\" — 매 턴 강공을 펼친다")
+
+func stun_foe(e: Unit, why: String) -> void:
+	e.stun = 1; e.plan = {}
+	pop(e, why, Color("ffd76a"))
+
+# ================= 적 AI =================
+func shape_tiles(shp: String, from: Vector2i, t: Vector2i) -> Array:
+	var ts := [t]
+	if shp == "sweep":
+		var d := t - from
+		ts.append(t + Vector2i(d.y, d.x)); ts.append(t - Vector2i(d.y, d.x))
+	elif shp == "cross":
+		for dd in D4: ts.append(t + dd)
+	return ts.filter(func(p): return in_b(p))
+
+func plan_all() -> void:
+	var res := {}
+	for e in foes:
+		if e.hp <= 0: continue
+		if e.stun > 0: e.plan = {}; continue
+		var hs := heroes.filter(func(h): return h.hp > 0)
+		if hs.is_empty(): return
+		var tg: Unit
+		if e.taunt and e.taunt.hp > 0: tg = e.taunt
+		else:
+			hs.sort_custom(func(a, b): return dist(a.pos, e.pos) * 1000 + a.hp < dist(b.pos, e.pos) * 1000 + b.hp)
+			tg = hs[0]
+		e.taunt = null
+		var hv := false
+		if e.heavy > 0:
+			if e.boss and e.p2: hv = true
+			else:
+				e.heavy_tog = not e.heavy_tog; hv = e.heavy_tog
+		var opts := [e.pos] + reach(e, e.mv, res)
+		var from = null
+		var tl := []
+		var ok := opts.filter(func(p): var dd := dist(p, tg.pos); return (dd >= 2 and dd <= 5) if e.ranged else dd == 1)
+		if ok.size() > 0:
+			ok.sort_custom(func(a, b): return dist(a, e.pos) < dist(b, e.pos))
+			from = ok[0]
+			tl = [tg.pos] if e.ranged else shape_tiles(e.shape if hv else "", from, tg.pos)
+		else:
+			opts.sort_custom(func(a, b): return dist(a, tg.pos) < dist(b, tg.pos))
+			from = opts[0]
+		res[from] = true
+		e.plan = {"from": from, "tiles": tl, "tg": tg, "heavy": hv and tl.size() > 0, "dmg": e.heavy if hv else e.dmg}
+
+func foe_phase() -> void:
+	for e in foes:
+		if e.hp <= 0: continue
+		if e.bleed > 0:
+			e.bleed -= 1
+			hurt(null, e, e.bleed_d)
+			await wait(0.25)
+			if e.hp <= 0: continue
+		if e.stun > 0:
+			e.stun -= 1; continue
+		var p: Dictionary = e.plan
+		if p.is_empty(): continue
+		if p["from"] != e.pos:
+			if not is_free(p["from"]):
+				pop(e, "길이 막힘", Color("9fd8ff")); await wait(0.35); continue
+			if dist(e.pos, p["from"]) > e.mv + 1:
+				pop(e, "자세 붕괴", Color("9fd8ff")); await wait(0.35); continue
+			await move_unit(e, p["from"])
+		if p.tiles.is_empty(): continue
+		lunge(e, p.tiles[0])
+		await wait(0.12)
+		for t in p.tiles:
+			var h := unit_at(t)
+			if h and h.hero:
+				hurt(e, h, p.dmg)
+				if h.counter and h.hp > 0 and dist(h.pos, e.pos) == 1:
+					await wait(0.18)
+					lunge(h, e.pos)
+					pop(h, "반격!", Color("ffd76a"))
+					hurt(h, e, p.dmg * 0.8)
+		await wait(0.4)
+		if heroes.all(func(h): return h.hp <= 0): return
+
+# ================= 플레이어 기술 =================
+func targets(u: Unit, key: String) -> Array:
+	var s: Dictionary = GameData.SKILLS[key]
+	var out := []
+	if s.k == "self": return [u.pos]
+	for x in N:
+		for y in N:
+			var p := Vector2i(x, y)
+			var d := dist(u.pos, p)
+			var o := unit_at(p)
+			if s.k == "dash":
+				var dv := p - u.pos
+				if (dv.x != 0 and dv.y != 0) or d < 2 or d > 4 or o == null or o.hero: continue
+				var st := Vector2i(signi(dv.x), signi(dv.y))
+				var clear := true
+				for i in range(1, d):
+					if not is_free(u.pos + st * i): clear = false
+				if clear: out.append(p)
+				continue
+			if d < s.r[0] or d > s.r[1]: continue
+			if s.k == "enemy" and o and not o.hero: out.append(p)
+			elif s.k == "ally" and o and o.hero: out.append(p)
+			elif s.k == "area" and not rocks.has(p): out.append(p)
+	return out
+
+func estimate(u: Unit, key: String, o: Unit):
+	if o == null or o.hero: return null
+	var s: Dictionary = GameData.SKILLS[key]
+	if not s.has("dmg"): return null
+	var d: float = s.dmg + (u.mom * 14 if key == "fin" else 0)
+	var r := roundi(d * u.atk)
+	return roundi(r / 2.0) if o.guard else r
+
+func gain_mom(u: Unit) -> void:
+	if u.max_mom > 0 and u.mom < u.max_mom:
+		u.mom += 1
+		pop(u, "기세 %d" % u.mom, Color("ffb85a"))
+
+func do_skill(u: Unit, key: String, t: Vector2i) -> void:
+	var s: Dictionary = GameData.SKILLS[key]
+	u.qi -= s.c
+	var o := unit_at(t)
+	if o and o != u: lunge(u, t)
+	match key:
+		"slash":
+			hurt(u, o, 14); gain_mom(u)
+		"dash":
+			var st := Vector2i(signi(t.x - u.pos.x), signi(t.y - u.pos.y))
+			await move_unit(u, t - st)
+			lunge(u, t); hurt(u, o, 12); gain_mom(u)
+		"fin":
+			var m := u.mom
+			u.mom = 0
+			if m >= 3: shake = 0.35
+			hurt(u, o, 18 + m * 14)
+			if m >= 2 and o.hp > 0: stun_foe(o, "파훼!")
+		"breath", "iron":
+			u.qi = mini(u.mqi, u.qi + s.gain); u.guard = true; u.counter = true
+			pop(u, s.n, Color("8fd8ff"))
+		"dagger":
+			hurt(u, o, 9)
+			if o.hp > 0: o.bleed = 3; o.bleed_d = 5 * u.atk
+		"acu":
+			stun_foe(o, "점혈!")
+		"pill":
+			o.hp = mini(o.mhp, o.hp + 35); o.bleed = 0
+			pop(o, "+35", Color("7dff9a"))
+		"rain":
+			for e in foes.duplicate():
+				if e.hp > 0 and absi(e.pos.x - t.x) <= 1 and absi(e.pos.y - t.y) <= 1:
+					hurt(u, e, 8)
+					if e.hp > 0: e.bleed = 3; e.bleed_d = 4 * u.atk
+		"palm":
+			hurt(u, o, 12)
+			if o.hp > 0:
+				var np := o.pos + (o.pos - u.pos)
+				if is_free(np): await move_unit(o, np)
+				else:
+					pop(o, "충돌!", Color("ffd76a")); hurt(u, o, 8)
+					var b := unit_at(np)
+					if b and not b.hero: hurt(u, b, 8)
+		"roar":
+			u.guard = true
+			pop(u, "사자후", Color("ffd76a")); shake = 0.2
+			for e in foes:
+				if e.hp > 0 and dist(e.pos, u.pos) <= 4: e.taunt = u
+			plan_all()
+			toast("적들이 백진에게 시선을 돌렸다")
+	await wait(0.3)
+
+# ================= 턴 흐름 =================
+func start_turn() -> void:
+	for h in heroes:
+		h.moved = false; h.acted = false; h.guard = false; h.counter = false; h.prev = null
+		if h.hp > 0: h.qi = mini(h.mqi, h.qi + 8)
+	for e in foes: e.guard = false
+	sel = null
+	for h in heroes:
+		if h.hp > 0: sel = h; break
+	mode = ""; busy = false
+	refresh_ui()
+
+func end_turn() -> void:
+	if busy: return
+	busy = true; sel = null; mode = ""
+	refresh_ui()
+	await foe_phase()
+	if await check_end(): return
+	turn += 1
+	plan_all()
+	start_turn()
+
+func check_end() -> bool:
+	if heroes.all(func(h): return h.hp <= 0):
+		busy = true
+		await wait(0.7)
+		show_dialog([["narr", "", "청운문의 불씨가 꺼졌다… 다시 일어서라."]], [["처음부터 다시", _new_game]])
+		return true
+	if foes.all(func(e): return e.hp <= 0):
+		busy = true
+		await wait(0.8)
+		_victory()
+		return true
+	return false
+
+func click_tile(p: Vector2i) -> void:
+	if busy: return
+	var u := sel
+	var o := unit_at(p)
+	if mode != "":
+		if targets(u, mode).has(p):
+			busy = true
+			var k := mode
+			mode = ""
+			refresh_ui()
+			await do_skill(u, k, p)
+			u.acted = true; u.moved = true
+			if await check_end(): return
+			busy = false
+			for h in heroes:
+				if h.hp > 0 and not h.acted: sel = h; break
+			refresh_ui()
+			if heroes.all(func(h): return h.hp <= 0 or h.acted):
+				await wait(0.35); end_turn()
+			return
+		mode = ""
+		refresh_ui()
+		if o == null: return
+	if o and o.hero:
+		sel = o; refresh_ui(); return
+	if u and not u.moved and not u.acted and reach(u, u.mv).has(p):
+		u.prev = u.pos
+		busy = true
+		await move_unit(u, p)
+		u.moved = true; busy = false
+		refresh_ui()
+
+func undo_move() -> void:
+	var u := sel
+	if u and u.prev != null and not u.acted and not busy:
+		u.pos = u.prev; u.node.position = tile_world(u.pos); u.prev = null; u.moved = false
+		refresh_ui()
+
+# ================= 스테이지 =================
+func load_stage(i: int) -> void:
+	var st: Dictionary = GameData.STAGES[i]
+	stage = i; turn = 1
+	rocks = st.rocks.duplicate()
+	for r in rock_nodes: r.queue_free()
+	rock_nodes.clear()
+	for r in rocks: _spawn_rock(r)
+	for j in heroes.size():
+		var h: Unit = heroes[j]
+		h.pos = st.heroes[j]; h.node.position = tile_world(h.pos); h.mom = 0; h.bleed = 0
+		h.node.visible = true; h.node.modulate = Color.WHITE
+	for e in foes: e.node.queue_free()
+	foes.clear()
+	for f in st.foes:
+		var t: Dictionary = GameData.ENEMIES[f[0]]
+		var e := Unit.new()
+		e.id = f[0]; e.name = t.name; e.lv = t.lv; e.hp = t.hp; e.mhp = t.hp; e.dmg = t.dmg; e.mv = t.mv
+		e.heavy = t.get("heavy", 0); e.shape = t.get("shape", ""); e.ranged = t.get("ranged", false)
+		e.big = t.get("big", false); e.boss = t.get("boss", false)
+		e.pos = Vector2i(f[1], f[2])
+		_make_sprite(e)
+		e.node.position = tile_world(e.pos)
+		foes.append(e)
+	_set_mood(st.night)
+	plan_all()
+	start_turn()
+	toast("적이 예고한 붉은 칸을 피하거나, 막거나, 먼저 끊어라")
+
+func _spawn_rock(p: Vector2i) -> void:
+	var m := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.38; sm.height = 0.5; sm.radial_segments = 7; sm.rings = 4
+	m.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("7d8279")
+	m.material_override = mat
+	m.position = tile_world(p) + Vector3(0, 0.15, 0)
+	m.rotation.y = randf() * TAU
+	add_child(m)
+	rock_nodes.append(m)
+
+func _victory() -> void:
+	if stage == GameData.STAGES.size() - 1:
+		show_dialog(GameData.ENDING, [["다시 하기", _new_game]])
+		return
+	for h in heroes:
+		if h.hp <= 0: h.hp = 1
+		h.hp = mini(h.mhp, h.hp + roundi(h.mhp * 0.4)); h.qi = mini(h.mqi, h.qi + 30)
+	var picks := GameData.UPGRADES.duplicate()
+	picks.shuffle()
+	picks = picks.slice(0, 3)
+	var choices := []
+	for up in picks:
+		choices.append([up.n + "\n" + up.d, func(): _apply_up(up.f); stage += 1; _stage_intro()])
+	show_dialog([["narr", "", "승리 — 깨달음을 얻다. 모두 체력 40%·내력 30 회복. 하나를 택하라."]], choices)
+
+func _apply_up(f: String) -> void:
+	var j: Unit = heroes[0]; var y: Unit = heroes[1]; var b: Unit = heroes[2]
+	match f:
+		"jin_qi": j.mqi += 20; j.atk += 0.15
+		"move": for h in heroes: h.mv += 1
+		"ye_atk": y.atk += 0.35
+		"hp": for h in heroes: h.mhp += 25; h.hp += 25
+		"mom": j.max_mom += 2
+		"heal": for h in heroes: h.hp = h.mhp; h.qi = h.mqi
+		"baek": b.atk += 0.4; b.mhp += 30; b.hp += 30
+
+func _title_screen() -> void:
+	_set_mood(false)
+	show_dialog([["narr", "", "재기(再起)\n망한 문파 청운문을 다시 일으키고, 원수 혈랑문에게 복수하라.\n\n· 제자를 눌러 푸른 칸으로 이동 → 기술 선택 → 노란 칸의 대상 선택\n· 붉은 칸은 적의 다음 공격 예고. 피하거나, 막거나, 먼저 끊어라.\n· 터치: 대상을 한 번 눌러 확인, 한 번 더 눌러 결정"]], [["시작", _stage_intro]])
+
+func _stage_intro() -> void:
+	var st: Dictionary = GameData.STAGES[stage]
+	_set_mood(st.night)
+	var lines: Array = [["narr", "", st.sub + "\n" + st.title]] + st.talk
+	show_dialog(lines, [["전투 개시", func(): load_stage(stage)]])
+
+# ================= 입력 =================
+var pending_tap = null
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion:
+		var p = pick(ev.position)
+		if p != hover:
+			hover = p; refresh_info()
+	elif ev is InputEventMouseButton and ev.pressed:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP: cam_zoom = clampf(cam_zoom - 0.08, 0.6, 1.4); _place_camera()
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam_zoom = clampf(cam_zoom + 0.08, 0.6, 1.4); _place_camera()
+		elif ev.button_index == MOUSE_BUTTON_RIGHT: mode = ""; refresh_ui()
+		elif ev.button_index == MOUSE_BUTTON_LEFT:
+			var p = pick(ev.position)
+			if p == null: return
+			var touch: bool = ev.device == InputEvent.DEVICE_ID_EMULATION
+			if touch and mode != "" and sel and targets(sel, mode).has(p) and pending_tap != p:
+				pending_tap = p; hover = p; refresh_info(); return
+			pending_tap = null
+			hover = p
+			click_tile(p)
+	elif ev is InputEventMagnifyGesture:
+		cam_zoom = clampf(cam_zoom / ev.factor, 0.6, 1.4); _place_camera()
+	elif ev is InputEventKey and ev.pressed and not busy and not w_dialog.visible:
+		if ev.keycode == KEY_E: end_turn()
+		elif ev.keycode == KEY_ESCAPE: mode = ""; refresh_ui()
+		elif ev.keycode == KEY_SPACE and mode != "" and hover != null: click_tile(hover)
+		elif ev.keycode >= KEY_1 and ev.keycode <= KEY_4 and sel:
+			var i: int = ev.keycode - KEY_1
+			if i < sel.skills.size(): _choose_skill(sel.skills[i])
+
+func pick(sp: Vector2):
+	var o := cam.project_ray_origin(sp)
+	var d := cam.project_ray_normal(sp)
+	if absf(d.y) < 0.001: return null
+	var t := -o.y / d.y
+	if t < 0: return null
+	var w := o + d * t
+	var p := Vector2i(floori(w.x), floori(w.z))
+	return p if in_b(p) else null
+
+func _choose_skill(k: String) -> void:
+	if busy or sel == null or sel.acted: return
+	var s: Dictionary = GameData.SKILLS[k]
+	if sel.qi < s.c or (s.get("mom", false) and sel.mom == 0) or targets(sel, k).is_empty(): return
+	if s.k == "self":
+		mode = k; click_tile(sel.pos)
+	else:
+		mode = "" if mode == k else k
+		refresh_ui()
+
+# ================= 매 프레임 =================
+func _process(dt: float) -> void:
+	anim_t += dt
+	# 대기 애니메이션 (0/1 프레임 교대)
+	var idle := int(anim_t * 2.0) % 2
+	for u in heroes + foes:
+		if u.node and u.node.frame <= 1: u.node.frame = idle
+	# 하이라이트
+	var mv := []
+	if sel and mode == "" and not busy and not sel.moved and not sel.acted: mv = reach(sel, sel.mv)
+	var tg := targets(sel, mode) if (mode != "" and sel) else []
+	var danger := {}
+	for e in foes:
+		if e.hp > 0 and not e.plan.is_empty():
+			for t in e.plan.tiles: danger[t] = danger.get(t, 0) + e.plan.dmg
+	var hv_foe: Unit = unit_at(hover) if hover != null else null
+	var pulse := 0.5 + 0.5 * sin(anim_t * 6.0)
+	for p in tiles:
+		var m: MeshInstance3D = tiles[p]
+		var c := Color(1, 1, 1, 0.05 if (p.x + p.y) % 2 == 0 else 0.0)
+		if mv.has(p): c = Color(0.3, 0.75, 0.9, 0.5)
+		if danger.has(p):
+			var strong: bool = hv_foe != null and not hv_foe.hero and not hv_foe.plan.is_empty() and hv_foe.plan.tiles.has(p)
+			c = Color(0.9, 0.18, 0.12, 0.75 if strong else 0.4 + 0.15 * pulse)
+		if tg.has(p): c = Color(0.95, 0.82, 0.3, 0.45 + 0.25 * pulse)
+		if mode == "rain" and hover != null and tg.has(hover) and absi(p.x - hover.x) <= 1 and absi(p.y - hover.y) <= 1: c = Color(1, 0.95, 0.6, 0.7)
+		if hover == p: c = c.lerp(Color(1, 1, 1, 0.5), 0.35)
+		(m.material_override as StandardMaterial3D).albedo_color = c
+	# 카메라 흔들림
+	if shake > 0.0:
+		_place_camera()
+		cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake
+		shake = maxf(0.0, shake - dt * 1.2)
+		if shake == 0.0: _place_camera()
+	for pp in popups: pp.life -= dt * 0.9; pp.pos.y += dt * 0.6
+	popups = popups.filter(func(pp): return pp.life > 0)
+	var vs := get_viewport().get_visible_rect().size
+	w_party.position = Vector2(vs.x - 252, 10)
+	var ip: Control = w_info.get_parent()
+	ip.position = Vector2(12, vs.y - 64 - ip.size.y)
+	w_bar.position = Vector2(12, vs.y - 54)
+	w_confirm.position = Vector2(vs.x - 180, vs.y - 66)
+	w_toast.position = Vector2(vs.x / 2 - 300, 86)
+	if w_menu.visible: _place_menu()
+	overlay.queue_redraw()
+
+# ================= UI =================
+func _style(bg: Color, border: Color, bw := 1) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_content_margin_all(8)
+	s.shadow_color = Color(0, 0, 0, 0.45); s.shadow_size = 4
+	return s
+
+func _build_ui() -> void:
+	ui = CanvasLayer.new()
+	add_child(ui)
+	var th := Theme.new()
+	th.default_font = font
+	th.default_font_size = 16
+	th.set_stylebox("panel", "PanelContainer", _style(Color(0.06, 0.15, 0.16, 0.9), Color("6d9a90")))
+	th.set_stylebox("normal", "Button", _style(Color("1d3a3b"), Color("4f7c76")))
+	th.set_stylebox("hover", "Button", _style(Color("2c5352"), Color("c9b36a")))
+	th.set_stylebox("pressed", "Button", _style(Color("e9d78a"), Color("fff2b8")))
+	th.set_stylebox("disabled", "Button", _style(Color(0.1, 0.2, 0.2, 0.5), Color(0.3, 0.45, 0.42, 0.5)))
+	th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	th.set_color("font_color", "Button", Color("e8efe8"))
+	th.set_color("font_pressed_color", "Button", Color("1a2b2a"))
+	th.set_color("font_hover_color", "Button", Color("fff6d0"))
+	th.set_color("font_disabled_color", "Button", Color(0.6, 0.7, 0.68, 0.5))
+	th.set_color("font_color", "Label", Color("e8efe8"))
+	th.set_color("default_color", "RichTextLabel", Color("cfe0d8"))
+	th.set_font("bold_font", "RichTextLabel", font_b)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = th
+	ui.add_child(root)
+
+	overlay = Control.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.draw.connect(_draw_overlay)
+	root.add_child(overlay)
+
+	w_order = HBoxContainer.new()
+	w_order.position = Vector2(16, 12)
+	w_order.add_theme_constant_override("separation", 6)
+	root.add_child(w_order)
+
+	w_party = VBoxContainer.new()
+	w_party.custom_minimum_size = Vector2(240, 0)
+	w_party.add_theme_constant_override("separation", 5)
+	root.add_child(w_party)
+
+	w_menu = PanelContainer.new()
+	w_menu.custom_minimum_size = Vector2(230, 0)
+	w_menu_box = VBoxContainer.new()
+	w_menu_box.add_theme_constant_override("separation", 4)
+	w_menu.add_child(w_menu_box)
+	root.add_child(w_menu)
+
+	w_preview = Label.new()
+	w_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	w_preview.add_theme_font_size_override("font_size", 14)
+	w_preview.add_theme_color_override("font_color", Color("cfe0d8"))
+	w_menu_box.add_child(w_preview)
+
+	var info_panel := PanelContainer.new()
+	info_panel.custom_minimum_size = Vector2(360, 130)
+	w_info = RichTextLabel.new()
+	w_info.bbcode_enabled = true
+	w_info.fit_content = true
+	w_info.add_theme_font_size_override("normal_font_size", 14)
+	w_info.add_theme_font_size_override("bold_font_size", 16)
+	info_panel.add_child(w_info)
+	root.add_child(info_panel)
+
+	var bar := HBoxContainer.new()
+	w_bar = bar
+	bar.add_theme_constant_override("separation", 6)
+	root.add_child(bar)
+	for b in [["도움말", _help], ["전투 기록", _show_log], ["◀ 시점", func(): cam_yaw -= 30; _place_camera()], ["시점 ▶", func(): cam_yaw += 30; _place_camera()], ["턴 종료", end_turn]]:
+		var bt := Button.new()
+		bt.text = b[0]
+		bt.custom_minimum_size = Vector2(64, 44)
+		bt.pressed.connect(b[1])
+		bar.add_child(bt)
+
+	w_confirm = Button.new()
+	w_confirm.text = "결정"
+	w_confirm.custom_minimum_size = Vector2(160, 52)
+	w_confirm.visible = false
+	w_confirm.pressed.connect(func(): if hover != null: pending_tap = null; click_tile(hover))
+	root.add_child(w_confirm)
+
+	w_toast = Label.new()
+	w_toast.custom_minimum_size = Vector2(600, 0)
+	w_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	w_toast.add_theme_color_override("font_color", Color("f4e6b0"))
+	w_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	w_toast.add_theme_constant_override("outline_size", 6)
+	w_toast.add_theme_font_size_override("font_size", 18)
+	root.add_child(w_toast)
+
+	w_dialog = PanelContainer.new()
+	w_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
+	w_dialog.add_theme_stylebox_override("panel", _style(Color(0.02, 0.07, 0.08, 0.72), Color(0, 0, 0, 0), 0))
+	root.add_child(w_dialog)
+
+func _place_menu() -> void:
+	if sel == null: return
+	# 모바일 엄지 위치: 오른쪽 아래 고정
+	var vs := get_viewport().get_visible_rect().size
+	w_menu.position = Vector2(vs.x - w_menu.size.x - 12, vs.y - w_menu.size.y - 78)
+
+func refresh_ui() -> void:
+	# 턴 순서
+	for c in w_order.get_children(): c.queue_free()
+	var lb := Label.new()
+	lb.text = "TURN %d" % turn
+	lb.add_theme_font_override("font", font_b)
+	lb.add_theme_color_override("font_outline_color", Color.BLACK)
+	lb.add_theme_constant_override("outline_size", 5)
+	w_order.add_child(lb)
+	for u in heroes + foes:
+		if u.hp <= 0: continue
+		var pc := PanelContainer.new()
+		var st := _style(Color("3a1a1a") if not u.hero else Color("1b3336"), Color("fff2b8") if u == sel and not busy else (Color("c0504a") if not u.hero else Color("d9c58a")), 3 if u == sel else 2)
+		st.set_content_margin_all(2)
+		pc.add_theme_stylebox_override("panel", st)
+		var tr := TextureRect.new()
+		tr.texture = u.portrait
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.custom_minimum_size = Vector2(52, 52) if u == sel else Vector2(40, 40)
+		tr.stretch_mode = TextureRect.STRETCH_SCALE
+		tr.flip_h = not u.hero
+		pc.add_child(tr)
+		if u.acted or u.stun > 0: pc.modulate.a = 0.4
+		w_order.add_child(pc)
+	# 파티
+	for c in w_party.get_children(): c.queue_free()
+	for h in heroes:
+		var pc := PanelContainer.new()
+		if h == sel: pc.add_theme_stylebox_override("panel", _style(Color(0.1, 0.2, 0.18, 0.95), Color("f4dc7a"), 2))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		var nm := Label.new()
+		nm.text = h.name + ("   " + "◆".repeat(h.mom) + "◇".repeat(h.max_mom - h.mom) if h.max_mom > 0 else "") + ("  (행동 완료)" if h.acted else "") + ("  전투 불능" if h.hp <= 0 else "")
+		nm.add_theme_font_override("font", font_b)
+		v.add_child(nm)
+		v.add_child(_bar("체력", h.hp, h.mhp, Color("6fcf8a")))
+		v.add_child(_bar("내력", h.qi, h.mqi, Color("5aa0e0")))
+		pc.add_child(v)
+		if h.hp <= 0 or h.acted: pc.modulate.a = 0.55
+		pc.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and not busy and h.hp > 0: sel = h; mode = ""; refresh_ui())
+		w_party.add_child(pc)
+	# 기술 메뉴
+	for c in w_menu_box.get_children():
+		if c != w_preview: c.queue_free()
+	w_menu.visible = sel != null and not busy and not sel.acted
+	if w_menu.visible:
+		var hd := Label.new()
+		hd.text = "%s · 이동 %s · 내력 %d" % [sel.name, "완료" if sel.moved else str(sel.mv) + "칸", sel.qi]
+		hd.add_theme_font_size_override("font_size", 14)
+		hd.add_theme_color_override("font_color", Color("c8dcd3"))
+		w_menu_box.add_child(hd)
+		w_menu_box.move_child(hd, 0)
+		var i := 1
+		for k in sel.skills:
+			var s: Dictionary = GameData.SKILLS[k]
+			var bt := Button.new()
+			bt.text = "%d. %s    %s" % [i, s.n, ("내력 %d" % s.c) if s.c > 0 else ("내력 +%d" % s.gain if s.has("gain") else "")]
+			bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			bt.custom_minimum_size = Vector2(0, 44)
+			bt.disabled = sel.qi < s.c or (s.get("mom", false) and sel.mom == 0) or targets(sel, k).is_empty()
+			bt.toggle_mode = true
+			bt.button_pressed = mode == k
+			bt.pressed.connect(_choose_skill.bind(k))
+			bt.mouse_entered.connect(func(): _preview_text(k))
+			w_menu_box.add_child(bt)
+			w_menu_box.move_child(bt, i)
+			i += 1
+		var row := HBoxContainer.new()
+		if sel.prev != null:
+			var ub := Button.new(); ub.text = "이동 취소"; ub.custom_minimum_size = Vector2(0, 40); ub.pressed.connect(undo_move); row.add_child(ub)
+		var eb := Button.new(); eb.text = "턴 종료"; eb.custom_minimum_size = Vector2(0, 40); eb.pressed.connect(end_turn); row.add_child(eb)
+		w_menu_box.add_child(row)
+		w_menu_box.move_child(row, i)
+		w_menu.reset_size()
+	refresh_info()
+
+func _bar(label: String, v: int, m: int, c: Color) -> Control:
+	var h := HBoxContainer.new()
+	var l := Label.new(); l.text = label; l.custom_minimum_size = Vector2(40, 0)
+	l.add_theme_font_size_override("font_size", 13); l.add_theme_color_override("font_color", Color("9dbbb2"))
+	var pb := ProgressBar.new()
+	pb.max_value = m; pb.value = v; pb.show_percentage = false
+	pb.custom_minimum_size = Vector2(110, 10)
+	pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fs := StyleBoxFlat.new(); fs.bg_color = c
+	var bs := StyleBoxFlat.new(); bs.bg_color = Color("24383a")
+	pb.add_theme_stylebox_override("fill", fs); pb.add_theme_stylebox_override("background", bs)
+	var n := Label.new(); n.text = "%d / %d" % [v, m]; n.add_theme_font_size_override("font_size", 13)
+	h.add_child(l); h.add_child(pb); h.add_child(n)
+	return h
+
+func _preview_text(k: String) -> void:
+	var s: Dictionary = GameData.SKILLS[k]
+	var t: String = s.n + " — " + s.d
+	if mode != "" and hover != null and sel and targets(sel, mode).has(hover):
+		var o := unit_at(hover)
+		var e = estimate(sel, mode, o)
+		if o: t = "%s · %s" % [o.name, ("예상 %d 피해" % e) if e != null else GameData.SKILLS[mode].n]
+		t += "\n" + ("한 번 더 눌러 결정" if pending_tap != null else "클릭 또는 SPACE로 결정")
+	elif mode != "":
+		t = GameData.SKILLS[mode].n + " — 노란 칸의 대상을 고르세요"
+	w_preview.text = t
+
+func refresh_info() -> void:
+	var valid: bool = mode != "" and hover != null and sel != null and targets(sel, mode).has(hover)
+	w_confirm.visible = valid
+	_preview_text(mode if mode != "" else (sel.skills[0] if sel else "slash"))
+	var o: Unit = unit_at(hover) if hover != null else null
+	var t := ""
+	if o and not o.hero:
+		t = "[b]%s[/b]  Lv.%d   체력 %d / %d\n%s\n[color=#8aa9a0]%s이동 %d%s%s[/color]" % [o.name, o.lv, o.hp, o.mhp, _intent(o), "원거리 · " if o.ranged else "", o.mv, (" · 출혈 %d" % o.bleed) if o.bleed > 0 else "", " · 원수" if o.boss else ""]
+	elif o:
+		t = "[b]%s[/b]   체력 %d / %d\n[color=#8aa9a0]%s[/color]\n%s이동 %d칸" % [o.name, o.hp, o.mhp, o.title, "[color=#8fd8ff]방어 자세[/color] · " if o.guard else "", o.mv]
+	else:
+		t = "[b]다음 적의 검[/b]  [color=#8aa9a0]붉은 칸 = 공격 예고[/color]"
+		for e in foes:
+			if e.hp > 0: t += "\n%s  —  %s" % [e.name, _intent(e)]
+	w_info.text = t
+
+func _intent(e: Unit) -> String:
+	if e.stun > 0: return "[color=#ffd76a]기절 — 행동 불가[/color]"
+	if e.plan.is_empty() or e.plan.tiles.is_empty(): return "[color=#8aa9a0]접근 중[/color]"
+	return "[color=#ff8a78]%s %d[/color] → %s%s" % ["강공" if e.plan.heavy else "공격", e.plan.dmg, e.plan.tg.name, (" · 범위 %d칸" % e.plan.tiles.size()) if e.plan.tiles.size() > 1 else ""]
+
+func _draw_overlay() -> void:
+	if foes.is_empty(): return
+	# 위험 칸 피해 수치
+	var danger := {}
+	for e in foes:
+		if e.hp > 0 and not e.plan.is_empty():
+			for t in e.plan.tiles: danger[t] = danger.get(t, 0) + e.plan.dmg
+	for p in danger:
+		if unit_at(p) == null and not cam.is_position_behind(tile_world(p)):
+			var sp := cam.unproject_position(tile_world(p))
+			overlay.draw_string_outline(font_b, sp + Vector2(-20, 6), str(danger[p]), HORIZONTAL_ALIGNMENT_CENTER, 40, 16, 5, Color.BLACK)
+			overlay.draw_string(font_b, sp + Vector2(-20, 6), str(danger[p]), HORIZONTAL_ALIGNMENT_CENTER, 40, 16, Color("ffe0d8"))
+	for u in heroes + foes:
+		if u.hp <= 0 or not u.node.visible: continue
+		var top := cam.unproject_position(u.node.position + Vector3(0, 1.62 if not u.big else 2.0, 0))
+		var w := 46.0
+		overlay.draw_rect(Rect2(top + Vector2(-w / 2 - 1, -1), Vector2(w + 2, 7)), Color("0d2224"))
+		overlay.draw_rect(Rect2(top + Vector2(-w / 2, 0), Vector2(w * u.hp / u.mhp, 5)), Color("6fcf8a") if u.hero else Color("e2574a"))
+		if u.mom > 0:
+			for i in u.mom: overlay.draw_rect(Rect2(top + Vector2(-w / 2 + i * 8, -8), Vector2(6, 4)), Color("ffb85a"))
+		if u.guard: overlay.draw_string(font_b, top + Vector2(w / 2 + 4, 6), "盾", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("8fd8ff"))
+		if u.bleed > 0: overlay.draw_string(font_b, top + Vector2(-w / 2 - 30, 6), "血%d" % u.bleed, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ff5a5a"))
+		if u.hero:
+			overlay.draw_string_outline(font, top + Vector2(-50, -6), u.name, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 4, Color.BLACK)
+			overlay.draw_string(font, top + Vector2(-50, -6), u.name, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, Color("f4efe0"))
+			if u == sel and not busy:
+				var ay := top.y - 34 + sin(anim_t * 6) * 3
+				overlay.draw_colored_polygon(PackedVector2Array([Vector2(top.x - 8, ay), Vector2(top.x + 8, ay), Vector2(top.x, ay + 10)]), Color("f4dc7a"))
+		else:
+			# 이름표
+			var base := cam.unproject_position(u.node.position + Vector3(0, 0.5, 0)) + Vector2(26, -8)
+			var pr := Rect2(base, Vector2(150, 40))
+			overlay.draw_rect(pr, Color(0.04, 0.09, 0.1, 0.88))
+			overlay.draw_rect(Rect2(base, Vector2(150, 2)), Color("c0504a") if u.boss else Color("6d9a90"))
+			overlay.draw_rect(Rect2(base + Vector2(5, 6), Vector2(22, 26)), Color("7a1a1a") if u.boss else Color("2c4a6a"))
+			overlay.draw_rect(Rect2(base + Vector2(5, 6), Vector2(22, 26)), Color("cfe0f0"), false, 1.0)
+			overlay.draw_string(font_b, base + Vector2(5, 25), str(u.lv), HORIZONTAL_ALIGNMENT_CENTER, 22, 15, Color.WHITE)
+			overlay.draw_string(font_b, base + Vector2(33, 17), u.name, HORIZONTAL_ALIGNMENT_LEFT, 115, 14, Color("ff9a8a") if u.boss else Color("f4efe0"))
+			var it := "접근 중"; var ic := Color("8aa9a0")
+			if u.stun > 0: it = "기절"; ic = Color("ffd76a")
+			elif not u.plan.is_empty() and not u.plan.tiles.is_empty():
+				it = "%s %d → %s" % ["강공" if u.plan.heavy else "공격", u.plan.dmg, u.plan.tg.name]
+				ic = (Color("ff3a2a") if int(anim_t * 4) % 2 == 0 else Color("ffd0c8")) if u.plan.heavy else Color("ffb070")
+			overlay.draw_string(font, base + Vector2(33, 33), it, HORIZONTAL_ALIGNMENT_LEFT, 115, 12, ic)
+	for pp in popups:
+		if cam.is_position_behind(pp.pos): continue
+		var sp := cam.unproject_position(pp.pos)
+		var c: Color = pp.color; c.a = clampf(pp.life * 1.5, 0, 1)
+		var sz := 26 if pp.text.is_valid_int() else 16
+		overlay.draw_string_outline(font_b, sp - Vector2(60, 0), pp.text, HORIZONTAL_ALIGNMENT_CENTER, 120, sz, 6, Color(0, 0, 0, c.a))
+		overlay.draw_string(font_b, sp - Vector2(60, 0), pp.text, HORIZONTAL_ALIGNMENT_CENTER, 120, sz, c)
+
+# ================= 대화창 (초상화 일러스트 자리) =================
+func show_dialog(lines: Array, choices: Array) -> void:
+	busy = true
+	w_menu.visible = false
+	for c in w_dialog.get_children(): c.queue_free()
+	w_dialog.visible = true
+	var idx := [0]
+	var box := HBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 0)
+	w_dialog.add_child(box)
+	var por := TextureRect.new()
+	por.custom_minimum_size = Vector2(300, 420)
+	por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	por.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	por.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	por.size_flags_vertical = Control.SIZE_SHRINK_END
+	box.add_child(por)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(640, 0)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	box.add_child(panel)
+	var nm := Label.new()
+	nm.add_theme_font_override("font", font_b)
+	nm.add_theme_font_size_override("font_size", 22)
+	nm.add_theme_color_override("font_color", Color("f4e6b0"))
+	v.add_child(nm)
+	var tx := Label.new()
+	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tx.add_theme_font_size_override("font_size", 19)
+	tx.custom_minimum_size = Vector2(600, 96)
+	v.add_child(tx)
+	var btns := VBoxContainer.new()
+	v.add_child(btns)
+	var sl := [null]
+	sl[0] = func():
+		var ln: Array = lines[idx[0]]
+		nm.text = GameData.SPEAKER.get(ln[0], "")
+		tx.text = ln[2]
+		tx.visible_ratio = 0.0
+		var tw := create_tween()
+		tw.tween_property(tx, "visible_ratio", 1.0, 0.02 * ln[2].length())
+		por.texture = _portrait_for(ln[0], ln[1])
+		for c in btns.get_children(): c.queue_free()
+		if idx[0] < lines.size() - 1:
+			var nb := Button.new(); nb.text = "다음 ▶"; nb.custom_minimum_size = Vector2(0, 48)
+			nb.pressed.connect(func(): idx[0] += 1; sl[0].call())
+			btns.add_child(nb)
+		else:
+			for ch in choices:
+				var b := Button.new(); b.text = ch[0]; b.custom_minimum_size = Vector2(0, 52)
+				b.pressed.connect(func(): w_dialog.visible = false; busy = false; ch[1].call())
+				btns.add_child(b)
+	sl[0].call()
+
+func _portrait_for(who: String, expr: String) -> Texture2D:
+	if who == "narr": return null
+	# 나노바나나 일러스트가 있으면 사용: assets/portraits/{id}_{표정}.png → {id}.png → 도트 스프라이트
+	for path in ["res://assets/portraits/%s_%s.png" % [who, expr], "res://assets/portraits/%s.png" % who]:
+		if ResourceLoader.exists(path): return load(path)
+	var at := AtlasTexture.new()
+	at.atlas = load("res://assets/sprites/%s.png" % who)
+	at.region = Rect2(0, 0, FRAME, FRAME)
+	return at
+
+func _help() -> void:
+	if busy: return
+	show_dialog([["narr", "", "· 제자를 눌러 푸른 칸으로 이동 → 옆 메뉴에서 기술 → 노란 칸의 대상.\n· 붉은 칸 = 적의 다음 공격. 피하거나, 막거나(호신강기·운기조식은 반격), 먼저 끊어라(점혈수·기세 2↑ 파천일검).\n· 적이 설 자리를 막거나 밀쳐내면 공격이 무산된다.\n· 시점 버튼으로 카메라 회전 · 휠/핀치 확대 · 단축키 1~4, SPACE, E"]], [["닫기", func(): refresh_ui()]])
+
+func _show_log() -> void:
+	if busy: return
+	var tail := logs.slice(maxi(0, logs.size() - 14))
+	show_dialog([["narr", "", "\n".join(tail) if tail.size() > 0 else "아직 기록이 없다."]], [["닫기", func(): refresh_ui()]])
