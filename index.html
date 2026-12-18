@@ -13,38 +13,56 @@ html,body{margin:0;height:100%;background:#0b1a1b;overflow:hidden}
 body{font-family:"Noto Sans KR",sans-serif;color:#dfe9e2}
 #stage{position:absolute;left:50%;top:50%;width:960px;height:540px;transform-origin:center;}
 #cv{position:absolute;inset:0;width:960px;height:540px;image-rendering:pixelated}
-.panel{position:absolute;background:rgba(13,34,36,.88);border:1px solid #5f8b84}
-#hdr{position:absolute;left:18px;top:12px;pointer-events:none;text-shadow:0 1px 3px #000}
-#hdr .sub{font-size:11px;letter-spacing:.1em;color:#a9c4bb}
-#hdr .ttl{font-family:"Noto Serif KR",serif;font-weight:900;font-size:28px;color:#f4efe0;text-shadow:2px 2px 0 #0b2224;display:flex;align-items:baseline;gap:14px}
-#hdr .ttl span{font-family:"Noto Sans KR";font-weight:400;font-size:12px;color:#bcd2c9;border-left:1px solid #6e958d;padding-left:12px}
-#side{right:0;top:196px;width:186px;max-height:218px;overflow:auto;padding:12px 14px;font-size:12px;line-height:1.55}
-#side h4{margin:0 0 6px;font-size:11px;color:#9dbbb2;font-weight:400;letter-spacing:.08em}
-#side .it{margin-bottom:7px}#side .it b{color:#f4efe0;display:block}
-#side .it em{font-style:normal;color:#ff8a78}#side .it i{font-style:normal;color:#9dbbb2}
-#side hr{border:0;border-top:1px solid #3f6560;margin:8px 0}
-#bottom{left:0;right:0;bottom:0;height:118px;display:flex;gap:6px;padding:0 6px 6px}
-#cards{display:flex;gap:6px}
-.card{width:142px;height:112px;background:rgba(13,34,36,.92);border:1px solid #4b7470;padding:7px 9px;position:relative;cursor:pointer}
-.card.sel{border-color:#e9d78a;background:rgba(40,60,52,.95);box-shadow:inset 0 0 0 1px #e9d78a}
-.card.done{opacity:.55}.card.dead{opacity:.25;cursor:default}
-.card .nm{font-family:"Noto Serif KR";font-weight:700;font-size:17px}
-.card .tt{font-size:10px;color:#9dbbb2}
-.card img{position:absolute;right:6px;top:6px;width:44px;height:44px;image-rendering:pixelated;background:#24403f;border:1px solid #4b7470}
-.bar{height:5px;background:#2a3a38;margin-top:3px}.bar i{display:block;height:100%}
-.card .nums{font-size:10px;color:#bcd2c9;margin-top:6px}
-.card .st{font-size:10px;color:#9dbbb2;margin-top:4px}
-.card .mom{color:#ffb85a;letter-spacing:2px}
-#skillbox{flex:1;background:rgba(13,34,36,.92);border:1px solid #4b7470;padding:6px 8px;display:flex;flex-direction:column}
-#skhdr{font-size:11px;color:#9dbbb2;margin-bottom:5px;display:flex;justify-content:space-between}
-#skills{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:1}
-#skills button,#endbtn,#undo{font:inherit;color:#e8efe8;background:#1d3a3b;border:1px solid #4f7c76;text-align:left;padding:4px 8px;cursor:pointer;font-size:12px;line-height:1.3}
-#skills button small{display:block;color:#93b2a9;font-size:10px}
-#skills button:hover:not(:disabled),#endbtn:hover,#undo:hover{background:#2c5352}
-#skills button.on{background:#e9d78a;color:#1a2b2a;border-color:#fff2b8}#skills button.on small{color:#3d4b44}
-#skills button:disabled{opacity:.35;cursor:default}
-#endbtn{margin-left:6px;padding:2px 10px}#undo{padding:2px 10px}
-#toast{left:50%;top:84px;transform:translateX(-50%);padding:5px 14px;font-size:13px;border-color:#9a8a50;color:#f4e6b0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.panel{position:absolute;background:linear-gradient(180deg,rgba(18,40,44,.92),rgba(10,26,29,.92));border:1px solid #6d9a90;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 4px 14px rgba(0,0,0,.45)}
+#hdr{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;pointer-events:none;text-align:center;text-shadow:0 1px 3px #000}
+#hdr .sub{font-size:10px;letter-spacing:.12em;color:#c8dcd3}
+#hdr .ttl{font-family:"Noto Serif KR",serif;font-weight:900;font-size:17px;color:#f4efe0;text-shadow:2px 2px 0 #0b2224}
+#hdr .ttl span{display:none}
+/* 턴 순서 */
+#order{position:absolute;left:14px;top:10px;display:flex;align-items:flex-end;gap:4px}
+#order .tl{font:700 12px "Noto Sans KR";letter-spacing:.2em;color:#e8f0e8;text-shadow:0 1px 2px #000;position:absolute;left:30px;top:-1px}
+#order .dm{width:30px;height:30px;transform:rotate(45deg);border:2px solid #d9c58a;background:#1b3336;overflow:hidden;margin:22px 6px 6px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+#order .dm img{width:44px;height:44px;transform:rotate(-45deg) translate(-2px,-9px);image-rendering:pixelated;display:block;margin:-7px}
+#order .dm.foe{border-color:#c0504a;background:#3a1a1a}
+#order .dm.cur{width:40px;height:40px;border-color:#fff2b8;box-shadow:0 0 10px #f4dc7a}
+#order .dm.cur img{width:56px;height:56px;margin:-8px}
+#order .dm.done{opacity:.35}
+#order .sep{width:1px;height:30px;background:#6d9a90;margin:0 4px 10px}
+/* 파티 */
+#party{position:absolute;right:10px;top:10px;width:200px;display:flex;flex-direction:column;gap:4px}
+.pc{position:relative;padding:6px 10px 7px;cursor:pointer;font-size:11px}
+.pc.sel{border-color:#f4dc7a;box-shadow:inset 3px 0 0 #f4dc7a,0 4px 14px rgba(0,0,0,.45)}
+.pc.done{opacity:.6}.pc.dead{opacity:.3}
+.pc .nm{font:700 14px "Noto Serif KR";color:#f4efe0;display:flex;justify-content:space-between}
+.pc .nm small{font:11px "Noto Sans KR";color:#ffb85a;letter-spacing:1px}
+.row{display:grid;grid-template-columns:28px 1fr auto;gap:6px;align-items:center;color:#9dbbb2;margin-top:3px}
+.row b{color:#f4efe0;font-weight:400;font-size:12px}
+.bar{height:4px;background:#24383a;border:1px solid #0b1a1b}.bar i{display:block;height:100%}
+/* 기술 메뉴 */
+#menu{position:absolute;width:200px;opacity:.95;font-size:13px}
+#menu .mh{padding:5px 10px;font-size:11px;color:#c8dcd3;display:flex;justify-content:space-between;border-bottom:1px solid #3f6560}
+#menu .mh b{color:#f4efe0;font:700 13px "Noto Serif KR"}
+#menu .it{display:flex;justify-content:space-between;padding:6px 12px;cursor:pointer;border-bottom:1px solid rgba(109,154,144,.25);color:#e8efe8}
+#menu .it::before{content:"◇";color:#6d9a90;margin-right:8px;font-size:10px}
+#menu .it span:first-child{flex:1}
+#menu .it .c{color:#9dbbb2;font-size:11px}
+#menu .it:hover:not(.dis),#menu .it.on{background:linear-gradient(90deg,rgba(244,220,122,.28),rgba(244,220,122,.05));box-shadow:inset 0 0 0 1px #c9b36a}
+#menu .it.on::before{content:"◆";color:#f4dc7a}
+#menu .it.dis{opacity:.35;cursor:default}
+#menu .mf{display:flex;gap:4px;padding:5px 8px}
+#menu .mf button,.sbtn,#confirm{font:11px "Noto Sans KR";color:#e8efe8;background:#1d3a3b;border:1px solid #4f7c76;padding:3px 9px;cursor:pointer}
+#menu .mf button:hover,.sbtn:hover,#confirm:hover{background:#2c5352}
+#pv{position:absolute;width:200px;padding:7px 11px;font-size:11px;color:#bcd2c9;line-height:1.5}
+#pv b{color:#f4efe0;font-size:12px}#pv em{font-style:normal;color:#ffb070;font-weight:700}
+/* 적 정보 */
+#info{position:absolute;left:12px;bottom:40px;width:300px;padding:9px 12px;font-size:12px;line-height:1.55;color:#bcd2c9}
+#info b{color:#f4efe0;font:700 14px "Noto Serif KR"}#info em{font-style:normal;color:#ff8a78}#info i{font-style:normal;color:#8aa9a0;font-size:11px}
+#info .ln{display:flex;justify-content:space-between}
+#sbtns{position:absolute;left:12px;bottom:10px;display:flex;gap:5px}
+#confirm{position:absolute;right:12px;bottom:12px;padding:6px 26px;font-size:12px;background:linear-gradient(#2f6a6c,#1d4446);border-color:#9fd0c4}
+#confirm small{font-size:9px;color:#a9c4bb;margin-left:6px}
+#toast{left:50%;top:70px;transform:translateX(-50%);padding:5px 16px;font-size:13px;border-color:#9a8a50;color:#f4e6b0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#logbox{max-height:300px;overflow:auto;font-size:12px;line-height:1.6;color:#bcd2c9}
 #ov{position:absolute;inset:0;background:rgba(6,16,17,.82);display:flex;align-items:center;justify-content:center}
 #ov .box{width:520px;background:#10292a;border:1px solid #79a69d;padding:22px 26px;line-height:1.75;font-size:14px}
 #ov h2{font-family:"Noto Serif KR";margin:0 0 10px;color:#f4e6b0;font-size:22px}
@@ -56,13 +74,15 @@ body{font-family:"Noto Sans KR",sans-serif;color:#dfe9e2}
 <body>
 <div id="stage">
   <canvas id="cv" width="960" height="540"></canvas>
-  <div id="hdr"><div class="sub" id="sub">청운문 재건 · 제1장</div><div class="ttl"><b id="ttl">-</b><span id="turn">1턴</span></div></div>
-  <div class="panel" id="side"></div>
+  <div id="hdr"><div class="sub" id="sub">청운문 재건 · 제1장</div><div class="ttl"><b id="ttl">-</b><span id="turn"></span></div></div>
+  <div id="order"></div>
+  <div id="party"></div>
+  <div class="panel hide" id="menu"></div>
+  <div class="panel hide" id="pv"></div>
+  <div class="panel" id="info"></div>
+  <div id="sbtns"><button class="sbtn" id="bHelp">도움말</button><button class="sbtn" id="bLog">전투 기록</button><button class="sbtn" id="bEnd">턴 종료 <small>E</small></button></div>
+  <button id="confirm" class="hide">결정<small>SPACE</small></button>
   <div class="panel hide" id="toast"></div>
-  <div id="bottom" class="" style="position:absolute">
-    <div id="cards"></div>
-    <div id="skillbox"><div id="skhdr"><span id="skinfo">-</span><span><button id="undo">이동 취소</button><button id="endbtn">턴 종료 (E)</button></span></div><div id="skills"></div></div>
-  </div>
   <div id="ov"><div class="box" id="obox"></div></div>
 </div>
 <script>
@@ -176,20 +196,20 @@ function mkHeroes(){return [
  {id:'baek',hero:1,name:'백진',title:'대사형 · 철권',hp:165,mhp:165,qi:30,mqi:50,mv:2,atk:1,skills:['palm','iron','roar'],spr:makeChar({hair:'#2a2018',skin:'#d9a878',robe:'#3b4f86',inner:'#e0d6b8',trim:'#d9c58a',sash:'#8a2f2f',pants:'#263457',boots:'#1e1e22',band:'#8a2f2f',beard:'#2a2018',bulk:1,w:'fist'})},
 ];}
 const EN={
- blade:{name:'칼잡이',hp:50,dmg:11,mv:3,ch:{hair:'#141414',skin:'#d9a878',robe:'#9a2f2a',inner:'#2a2a2a',trim:'#d4a64a',sash:'#1e1e1e',pants:'#3a1a18',boots:'#1a1a1a',band:'#d4a64a',headband:'#2a2a2a',scar:1,w:'sword'}},
- archer:{name:'사수',hp:38,dmg:10,mv:2,ranged:1,ch:{hair:'#2a1e14',skin:'#e0b890',robe:'#7a4a8c',inner:'#d9c58a',trim:'#d9c58a',sash:'#2a2a2a',pants:'#3a2848',boots:'#1a1a1a',band:'#d4a64a',w:'bow'}},
- bear:{name:'부두목 철곰',hp:140,dmg:14,heavy:28,shape:'sweep',mv:2,big:1,ch:{hair:'#140e0a',skin:'#c48858',robe:'#6b4a2a',inner:'#a83a2a',trim:'#a83a2a',sash:'#1a1a1a',pants:'#3e2a16',boots:'#141414',band:'#a83a2a',beard:'#140e0a',bulk:2,w:'axe'}},
- wolf:{name:'혈랑 살수',hp:60,dmg:13,mv:4,ch:{hair:'#0a0a0a',skin:'#e0c8b0',robe:'#3a1418',inner:'#1a0a0a',trim:'#9a2a2a',sash:'#c0a050',pants:'#1e080a',boots:'#0e0e0e',band:'#9a2a2a',mask:'#7a1a1a',w:'dagger'}},
- boss:{name:'혈수귀',hp:260,dmg:16,heavy:32,shape:'cross',mv:3,big:1,boss:1,ch:{hair:'#e6e6e6',skin:'#e0c8b0',robe:'#5a0e12',inner:'#1a0406',trim:'#d4a64a',sash:'#d4a64a',pants:'#2a0508',boots:'#111111',band:'#d4a64a',mask:'#b02020',bulk:2,long:2,w:'sword'}},
+ blade:{lv:1,name:'칼잡이',hp:50,dmg:11,mv:3,ch:{hair:'#141414',skin:'#d9a878',robe:'#9a2f2a',inner:'#2a2a2a',trim:'#d4a64a',sash:'#1e1e1e',pants:'#3a1a18',boots:'#1a1a1a',band:'#d4a64a',headband:'#2a2a2a',scar:1,w:'sword'}},
+ archer:{lv:1,name:'사수',hp:38,dmg:10,mv:2,ranged:1,ch:{hair:'#2a1e14',skin:'#e0b890',robe:'#7a4a8c',inner:'#d9c58a',trim:'#d9c58a',sash:'#2a2a2a',pants:'#3a2848',boots:'#1a1a1a',band:'#d4a64a',w:'bow'}},
+ bear:{lv:3,name:'부두목 철곰',hp:140,dmg:14,heavy:28,shape:'sweep',mv:2,big:1,ch:{hair:'#140e0a',skin:'#c48858',robe:'#6b4a2a',inner:'#a83a2a',trim:'#a83a2a',sash:'#1a1a1a',pants:'#3e2a16',boots:'#141414',band:'#a83a2a',beard:'#140e0a',bulk:2,w:'axe'}},
+ wolf:{lv:2,name:'혈랑 살수',hp:60,dmg:13,mv:4,ch:{hair:'#0a0a0a',skin:'#e0c8b0',robe:'#3a1418',inner:'#1a0a0a',trim:'#9a2a2a',sash:'#c0a050',pants:'#1e080a',boots:'#0e0e0e',band:'#9a2a2a',mask:'#7a1a1a',w:'dagger'}},
+ boss:{lv:5,name:'혈수귀',hp:260,dmg:16,heavy:32,shape:'cross',mv:3,big:1,boss:1,ch:{hair:'#e6e6e6',skin:'#e0c8b0',robe:'#5a0e12',inner:'#1a0406',trim:'#d4a64a',sash:'#d4a64a',pants:'#2a0508',boots:'#111111',band:'#d4a64a',mask:'#b02020',bulk:2,long:2,w:'sword'}},
 };
 const STAGES=[
- {sub:'청운문 재건 · 제1장',title:'폐허가 된 산문',night:0,art:{src:'img/bg_day.webp',sh:48,ox:264,oy:73,tw:34,th:17},
+ {sub:'청운문 재건 · 제1장',title:'폐허가 된 산문',night:0,art:{src:'img/bg_day.webp',sh:0,ox:264,oy:121,tw:34,th:17},
   text:'십 년 전, 혈랑문의 습격으로 청운문은 하룻밤 사이에 무너졌다.<br>살아남은 세 제자 진무혁, 소예린, 백진이 폐허가 된 산문으로 돌아왔다.<br>그러나 산문은 이미 흑풍채 산적들의 소굴이 되어 있었다.',
   heroes:[[2,4],[1,5],[2,2]], rocks:[[4,1],[3,6],[5,5]], foes:[['blade',6,2],['blade',6,5],['archer',7,3]]},
- {sub:'청운문 재건 · 제2장',title:'흑풍채 부두목, 철곰',night:0,art:{src:'img/bg_day.webp',sh:48,ox:264,oy:73,tw:34,th:17},
+ {sub:'청운문 재건 · 제2장',title:'흑풍채 부두목, 철곰',night:0,art:{src:'img/bg_day.webp',sh:0,ox:264,oy:121,tw:34,th:17},
   text:'졸개들이 쓰러지자 거구의 사내가 도끼를 끌며 나타났다.<br>"청운문? 그 이름 아직도 기억하는 놈이 있었나!"<br>그의 허리에 걸린 것은… 사부님의 패옥이었다.',
   heroes:[[1,3],[0,5],[1,1]], rocks:[[3,3],[4,6],[5,1],[2,6]], foes:[['blade',5,1],['bear',6,4],['archer',7,6],['archer',7,1]]},
- {sub:'청운문 재건 · 제3장',title:'혈랑의 그림자, 혈수귀',night:1,art:{src:'img/bg_night.webp',sh:44,ox:240,oy:47,tw:36,th:18},
+ {sub:'청운문 재건 · 제3장',title:'혈랑의 그림자, 혈수귀',night:1,art:{src:'img/bg_night.webp',sh:0,ox:240,oy:91,tw:36,th:18},
   text:'"흑풍채를 앞세워 산문을 감시하게 한 건 우리다."<br>붉은 늑대 가면의 사내, 혈랑문의 사자 혈수귀.<br>사부님을 베었던 바로 그 검이 달빛에 번뜩인다.',
   heroes:[[1,4],[0,6],[1,2]], rocks:[[3,1],[4,4],[3,6]], foes:[['wolf',5,1],['boss',6,4],['wolf',5,6],['archer',7,2]]},
 ];
@@ -222,13 +242,13 @@ function reach(u,mv,extraBlock){ // BFS
 
 // ================= 메시지/연출 =================
 let toastT;
-function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,1800);}
+function toast(t){(S.log=S.log||[]).push('— '+t);const e=$('toast');e.textContent=t;e.classList.remove('hide');e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,1800);}
 function pop(u,t,col){const [x,y]=iso(u.rx??u.x,u.ry??u.y);S.fx.push({x:x,y:y-(u.big?44:30),t,col,life:55});}
 
 async function hurt(src,t,amt,label){
   if(t.hp<=0) return;
   let d=Math.round(amt*(src.atk||1)); if(t.guard) d=Math.round(d/2);
-  t.hp=Math.max(0,t.hp-d); t.hit=14; S.shake=Math.min(7,2+d/7);
+  t.hp=Math.max(0,t.hp-d); t.hit=14; (S.log=S.log||[]).push(`${S.turn}턴 · ${src.name||'출혈'} → ${t.name} : ${d} 피해`); S.shake=Math.min(7,2+d/7);
   pop(t,d,t.hero?'#ff9a8a':'#ffffff');
   if(t.hp===0){ pop(t,'쓰러짐','#ffd76a'); t.plan=null; }
   if(t.boss&&!t.p2&&t.hp>0&&t.hp<t.mhp/2){ t.p2=1; t.dmg+=5; S.flash=24; toast('혈수귀: "혈랑마공 제2성!" — 매 턴 강공을 펼친다'); }
@@ -375,37 +395,71 @@ function win(){
 function restart(){ S.heroes=mkHeroes(); S.stage=0; story(); }
 
 // ================= UI =================
+const EST={slash:14,dash:12,dagger:9,palm:12,rain:8};
+function est(u,k,o){ if(!o||o.hero) return null; let d=k==='fin'?18+u.mom*14:EST[k]; if(d==null) return null; d=Math.round(d*u.atk); return o.guard?Math.round(d/2):d; }
+function intentTxt(e){const p=e.plan; return e.stun?'<i>기절 — 행동 불가</i>':!p||!p.tiles.length?'<i>접근 중</i>':`<em>${p.heavy?'강공':'공격'} ${p.dmg}</em> → ${p.tg.name}${p.tiles.length>1?` · 범위 ${p.tiles.length}칸`:''}`;}
 function ui(){
-  const u=S.sel;
-  $('turn').textContent=`${S.turn}턴 · ${S.busy&&!u?'적의 차례':'청운문의 차례'}`;
-  $('cards').innerHTML=S.heroes.map((h,i)=>`<div class="card ${h===u?'sel':''} ${h.hp<=0?'dead':h.acted?'done':''}" data-i="${i}">
-    <div class="nm">${h.name}</div><div class="tt">${h.title}</div><img src="${h.pt||(h.pt=portrait(h.spr))}">
-    <div class="nums">HP ${h.hp} / ${h.mhp}</div><div class="bar"><i style="width:${h.hp/h.mhp*100}%;background:#6fcf8a"></i></div>
-    <div class="bar"><i style="width:${h.qi/h.mqi*100}%;background:#5aa0e0"></i></div>
-    <div class="st">${h.hp<=0?'전투 불능':h.acted?'행동 완료':h.moved?'이동 완료':'이동 가능'} ${h.maxMom?`<span class="mom">${'◆'.repeat(h.mom)}${'◇'.repeat(h.maxMom-h.mom)}</span>`:''}</div></div>`).join('');
-  [...$('cards').children].forEach(c=>c.onclick=()=>{const h=S.heroes[c.dataset.i]; if(!S.busy&&h.hp>0){S.sel=h;S.mode=null;ui();}});
-  $('skinfo').textContent=u?`${u.name} · 이동 ${u.mv}칸 + 행동 1회 · 내력 ${u.qi}/${u.mqi}`:'적이 움직인다…';
-  $('undo').classList.toggle('hide',!(u&&u.prev&&!u.acted));
-  $('skills').innerHTML=u?u.skills.map((k,i)=>{const s=SK[k];const dis=S.busy||u.acted||u.qi<s.c||(s.mom&&!u.mom)||!targets(u,k).length;
-    return `<button data-k="${k}" class="${S.mode===k?'on':''}" ${dis?'disabled':''}>${i+1}. ${s.n} ${s.c?`<span style="color:#7fb8e8">· 내력 ${s.c}</span>`:''}<small>${s.d}</small></button>`;}).join(''):'';
-  [...$('skills').children].forEach(b=>b.onclick=()=>{const k=b.dataset.k; if(SK[k].k==='self'){S.mode=k;clickTile(u.x,u.y);} else {S.mode=S.mode===k?null:k;ui();}});
-  side();
+  const u=S.sel, foes=S.foes.filter(e=>e.hp>0);
+  // 턴 순서
+  const pt=x=>x.pt||(x.pt=portrait(x.spr));
+  $('order').innerHTML=`<span class="tl">TURN ${S.turn}</span>`+S.heroes.map(h=>`<div class="dm ${h===u&&!S.busy?'cur':''} ${h.hp<=0||h.acted?'done':''}"><img src="${pt(h)}"></div>`).join('')+'<span class="sep"></span>'+
+    foes.map(e=>`<div class="dm foe ${e.stun?'done':''}"><img src="${pt(e)}"></div>`).join('');
+  // 파티
+  $('party').innerHTML=S.heroes.map((h,i)=>`<div class="panel pc ${h===u?'sel':''} ${h.hp<=0?'dead':h.acted?'done':''}" data-i="${i}" style="position:relative">
+    <div class="nm">${h.name}<small>${h.maxMom?'◆'.repeat(h.mom)+'◇'.repeat(h.maxMom-h.mom):h.hp<=0?'전투 불능':h.acted?'행동 완료':''}</small></div>
+    <div class="row">체력<div class="bar"><i style="width:${h.hp/h.mhp*100}%;background:linear-gradient(#8ee6a0,#4fae6a)"></i></div><b>${h.hp} / ${h.mhp}</b></div>
+    <div class="row">내력<div class="bar"><i style="width:${h.qi/h.mqi*100}%;background:linear-gradient(#8cc4ff,#4a86d0)"></i></div><b>${h.qi} / ${h.mqi}</b></div></div>`).join('');
+  [...$('party').children].forEach(c=>c.onclick=()=>{const h=S.heroes[c.dataset.i]; if(!S.busy&&h.hp>0){S.sel=h;S.mode=null;ui();}});
+  // 기술 메뉴
+  const m=$('menu');
+  if(!u||S.busy||u.acted){ m.classList.add('hide'); $('pv').classList.add('hide'); }
+  else {
+    m.classList.remove('hide');
+    m.innerHTML=`<div class="mh"><b>${u.name}</b><span>이동 ${u.moved?'완료':u.mv+'칸'} · 내력 ${u.qi}</span></div>`+
+      u.skills.map((k,i)=>{const s=SK[k];const dis=u.qi<s.c||(s.mom&&!u.mom)||!targets(u,k).length;
+        return `<div class="it ${dis?'dis':''} ${S.mode===k?'on':''}" data-k="${k}"><span>${s.n}</span><span class="c">${s.c?'내력 '+s.c:'내력 +'+(k==='breath'?25:k==='iron'?15:0)}</span></div>`;}).join('')+
+      `<div class="mf">${u.prev?'<button id="mUndo">이동 취소</button>':''}<button id="mEnd">턴 종료 (E)</button></div>`;
+    [...m.querySelectorAll('.it')].forEach(b=>{const k=b.dataset.k;
+      b.onmouseenter=()=>{S.mhov=k;preview();}; b.onmouseleave=()=>{S.mhov=null;preview();};
+      b.onclick=()=>{ if(b.classList.contains('dis')) return; if(SK[k].k==='self'){S.mode=k;clickTile(u.x,u.y);} else {S.mode=S.mode===k?null:k;ui();} };});
+    if($('mUndo')) $('mUndo').onclick=undo; $('mEnd').onclick=()=>endTurn();
+    placeMenu();
+  }
+  $('bEnd').disabled=S.busy;
+  info(); preview();
 }
-function side(){
+function placeMenu(){ const u=S.sel; if(!u) return; const [cx,cy]=iso(u.x,u.y); let l=cx*2-40-200, t=cy*2-230;
+  if(l<10) l=cx*2+44; t=Math.max(64,Math.min(t,130));
+  $('menu').style.left=l+'px'; $('menu').style.top=t+'px'; S.mpos=[l,t]; }
+function preview(){
+  const u=S.sel, pv=$('pv'), k=S.mode||S.mhov, cf=$('confirm');
   const hv=S.hover&&unitAt(S.hover.x,S.hover.y);
-  let h='<h4>다음 적의 검</h4>'+S.foes.filter(e=>e.hp>0).map(e=>{const p=e.plan;
-    const what=e.stun?'<i>기절 — 행동 불가</i>':!p||!p.tiles.length?'<i>접근 중</i>':`<em>${p.heavy?'강공':'공격'} ${p.dmg}</em> → ${p.tg.name}${p.tiles.length>1?` 외 ${p.tiles.length-1}칸`:''}`;
-    return `<div class="it"><b>${e.name}</b>${what}</div>`;}).join('');
-  if(hv) h+=`<hr><h4>${hv.hero?'제자':'적'} 정보</h4><div class="it"><b>${hv.name}</b>HP ${hv.hp}/${hv.mhp}${hv.bleed?` · <em>출혈 ${hv.bleed}</em>`:''}${hv.guard?' · 방어':''}${hv.stun?' · 기절':''}</div>`;
-  else if(S.mode) h+=`<hr><h4>기술</h4><div class="it"><b>${SK[S.mode].n}</b>${SK[S.mode].d}<br><i>노란 칸을 눌러 대상 지정</i></div>`;
-  else h+=`<hr><i style="color:#9dbbb2">푸른 칸: 이동 · 붉은 칸: 적의 공격 예고. 붉은 칸에 서 있으면 맞는다. 적이 설 자리를 막으면 공격이 무산된다.</i>`;
-  $('side').innerHTML=h;
+  const valid=S.mode&&S.hover&&targets(u,S.mode).some(p=>p.x===S.hover.x&&p.y===S.hover.y);
+  cf.classList.toggle('hide',!valid);
+  if(!u||!k||$('menu').classList.contains('hide')){pv.classList.add('hide');return;}
+  const s=SK[k], d=valid?est(u,k,hv):null;
+  pv.innerHTML=(valid&&hv?`<b>${hv.name}</b> · ${d!=null?`예상 <em>${d}</em> 피해`:k==='pill'?'HP +35':k==='acu'?'<em>기절</em> · 공격 취소':''}<br>`:`<b>${s.n}</b><br>`)+s.d+(S.mode?`<br><i style="color:#8aa9a0">${valid?'클릭 또는 SPACE로 결정':'노란 칸을 골라 대상 지정'}</i>`:'');
+  pv.classList.remove('hide'); const r=$('menu'); pv.style.left=S.mpos[0]+'px'; pv.style.top=(S.mpos[1]+r.offsetHeight+4)+'px';
 }
-$('endbtn').onclick=()=>endTurn();
-$('undo').onclick=()=>{const u=S.sel; if(u&&u.prev&&!u.acted&&!S.busy){u.x=u.prev.x;u.y=u.prev.y;u.prev=null;u.moved=0;ui();}};
-addEventListener('keydown',e=>{ if(S.busy) return; if(e.key==='e'||e.key==='E') endTurn();
+function info(){
+  const hv=S.hover&&unitAt(S.hover.x,S.hover.y);
+  let h;
+  if(hv&&!hv.hero) h=`<div class="ln"><b>${hv.name}</b><span>체력 ${hv.hp} / ${hv.mhp}</span></div>${intentTxt(hv)}<br><i>${hv.ranged?'원거리 · ':''}이동 ${hv.mv}${hv.bleed?` · 출혈 ${hv.bleed}`:''}${hv.boss?' · 원수':''} · 칸에 마우스를 올리면 공격 범위 강조</i>`;
+  else if(hv) h=`<div class="ln"><b>${hv.name}</b><span>체력 ${hv.hp} / ${hv.mhp}</span></div><i>${hv.title}</i><br>${hv.guard?'<em>방어 자세</em> · ':''}이동 ${hv.mv}칸`;
+  else h=`<div class="ln"><b>다음 적의 검</b><i>붉은 칸 = 공격 예고</i></div>`+S.foes.filter(e=>e.hp>0).map(e=>`<div class="ln"><span>${e.name}</span><span>${intentTxt(e)}</span></div>`).join('');
+  $('info').innerHTML=h;
+}
+function side(){ info(); preview(); }
+const undo=()=>{const u=S.sel; if(u&&u.prev&&!u.acted&&!S.busy){u.x=u.prev.x;u.y=u.prev.y;u.prev=null;u.moved=0;ui();}};
+$('bEnd').onclick=()=>endTurn();
+$('confirm').onclick=()=>{ if(S.hover) clickTile(S.hover.x,S.hover.y); };
+$('bLog').onclick=()=>over(`<h2>전투 기록</h2><div id="logbox">${(S.log||[]).slice(-60).map(x=>`<div>${x}</div>`).join('')||'아직 기록이 없다.'}</div><button id="b0">닫기</button>`,[()=>$('ov').classList.add('hide')]);
+$('bHelp').onclick=()=>over(`<h2>도움말</h2>· 제자를 골라 푸른 칸으로 이동 → 옆에 뜬 메뉴에서 기술 선택 → 노란 칸 클릭(또는 SPACE).<br>· 적은 다음에 칠 칸을 붉게 예고한다. 피하거나, 막거나, 먼저 끊어라.<br>· 적이 설 자리를 막거나 밀쳐내면 공격이 무산된다.<br>· 단축키: 1~4 기술 · SPACE 결정 · E 턴 종료 · Esc/우클릭 취소<button id="b0">닫기</button>`,[()=>$('ov').classList.add('hide')]);
+addEventListener('keydown',e=>{ if(S.busy||!$('ov').classList.contains('hide')) return;
+  if(e.key==='e'||e.key==='E') endTurn();
+  if(e.key===' '){e.preventDefault(); if(S.mode&&S.hover) clickTile(S.hover.x,S.hover.y);}
   if(e.key==='Escape'){S.mode=null;ui();}
-  const b=$('skills').children[+e.key-1]; if(b&&!b.disabled) b.click(); });
+  const b=$('menu').querySelectorAll('.it')[+e.key-1]; if(b) b.click(); });
 function pick(ev){ const r=cv.getBoundingClientRect(); const mx=(ev.clientX-r.left)*W/r.width-OX, my=(ev.clientY-r.top)*H/r.height-OY;
   const a=mx/(TW/2), b=my/(TH/2); const x=Math.floor((a+b)/2), y=Math.floor((b-a)/2); return inB(x,y)?{x,y}:null; }
 cv.addEventListener('mousemove',ev=>{const p=pick(ev); const k=p&&p.x+','+p.y; if(k!==S.hk){S.hk=k;S.hover=p;side();}});
@@ -491,9 +545,17 @@ function drawUnit(u,t){
   const top=by-h-3;
   g.fillStyle='#0d2224'; g.fillRect(cx-13,top,26,4); g.fillStyle=u.hero?'#6fcf8a':'#e2574a'; g.fillRect(cx-12,top+1,Math.round(24*u.hp/u.mhp),2);
   if(u.guard){ g.strokeStyle='#8fd8ff'; g.lineWidth=1; g.strokeRect(cx-14.5,by-h-1.5,31,h+3); }
-  if(!u.hero){ text(u.name,cx,top-3,u.boss?'#ff9080':'#f4efe0',7,1);
-    if(u.stun) text('기절',cx+16,top+6,'#ffd76a',6,1);
-    else if(u.plan&&u.plan.tiles.length) text(u.plan.heavy?'!!':'!',cx+15,top+6,u.plan.heavy?((t/160|0)%2?'#ff3a2a':'#fff'):'#ffb070',8,1); }
+  if(u.hero) text(u.name,cx,top-3,'#f4efe0',6,1);
+  else { // 이름표
+    const px=cx+11, py=by-15, pw=58, ph=18;
+    g.fillStyle='rgba(10,24,27,.88)'; g.fillRect(px,py,pw,ph); g.fillStyle=u.boss?'#c0504a':'#6d9a90'; g.fillRect(px,py,pw,1); g.fillRect(px,py+ph-1,pw,1);
+    g.fillStyle=u.boss?'#7a1a1a':'#2c4a6a'; g.fillRect(px+3,py+3,9,8); g.fillRect(px+4,py+11,7,2); g.fillRect(px+6,py+13,3,1);
+    g.strokeStyle='#cfe0f0'; g.lineWidth=.5; g.strokeRect(px+3.25,py+3.25,8.5,8.5);
+    text(String(u.lv),px+7.5,py+10,'#fff',6,1);
+    g.textAlign='left'; g.font='700 6px "Noto Sans KR"'; g.fillStyle=u.boss?'#ff9a8a':'#f4efe0'; g.fillText(u.name,px+15,py+8);
+    let it='접근 중',ic='#8aa9a0'; if(u.stun){it='기절';ic='#ffd76a';} else if(u.plan&&u.plan.tiles.length){it=(u.plan.heavy?'강공 ':'공격 ')+u.plan.dmg+' → '+u.plan.tg.name;ic=u.plan.heavy?((t/160|0)%2?'#ff3a2a':'#ffd0c8'):'#ffb070';}
+    g.font='5px "Noto Sans KR"'; g.fillStyle=ic; g.fillText(it,px+15,py+15);
+  }
   if(u.bleed) text('血'+u.bleed,cx-15,top+7,'#ff5a5a',6,1);
   if(u.mom) for(let i=0;i<u.mom;i++){g.fillStyle='#ffb85a';g.fillRect(cx-12+i*4,top-4,3,2);}
   if(u===S.sel&&!S.busy){ const ay=top-10+Math.sin(t/150)*2; g.fillStyle='#f4dc7a'; g.fillRect(cx-3,ay,7,2);g.fillRect(cx-2,ay+2,5,1);g.fillRect(cx-1,ay+3,3,1);}
