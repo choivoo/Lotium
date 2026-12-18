@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>재기(再起) — 무협 턴제 전투 프로토타입</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#120e0c;color:#eadbc0;font-family:"Galmuri11","DungGeunMo",monospace;display:flex;justify-content:center}
+  #wrap{width:min(960px,100vw);padding:10px}
+  canvas{width:100%;image-rendering:pixelated;border:3px solid #5a3b22;background:#000;display:block}
+  #ui{display:grid;grid-template-columns:1fr 1.2fr;gap:8px;margin-top:8px}
+  .panel{border:3px solid #5a3b22;background:#1d1611;padding:8px;min-height:170px}
+  #log{height:190px;overflow-y:auto;font-size:13px;line-height:1.5}
+  #log .p{color:#9fd3ff}#log .e{color:#ff9d8a}#log .s{color:#ffd76a}
+  button{font:inherit;background:#3a2716;color:#f3e3c4;border:2px solid #8a6238;padding:6px 8px;margin:3px;cursor:pointer;text-align:left}
+  button:hover:not(:disabled){background:#5a3b22}
+  button:disabled{opacity:.35;cursor:default}
+  button small{display:block;color:#c9a97a;font-size:11px}
+  h3{margin:0 0 6px;font-size:15px;color:#ffd76a}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center}
+  #overlay .box{max-width:560px;border:3px solid #8a6238;background:#1d1611;padding:18px;line-height:1.7}
+  .hidden{display:none!important}
+  .tip{font-size:12px;color:#b59a74}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="320" height="180"></canvas>
+  <div id="ui">
+    <div class="panel"><h3 id="who">-</h3><div id="actions"></div><div class="tip" id="tip"></div></div>
+    <div class="panel"><h3>전투 기록</h3><div id="log"></div></div>
+  </div>
+</div>
+<div id="overlay"><div class="box" id="obox"></div></div>
+<script>
+// ================= 픽셀 스프라이트 =================
+const BODY = [
+"....hhhh....",
+"...hhhhhh...",
+"...hssses...",
+"...hssss....",
+"....ssss....",
+"...cccccc...",
+"..cccddccc.w",
+"..sccddccsw.",
+"..s.cbbc.w..",
+"....cccc....",
+"....cddc....",
+"...cc..cc...",
+"...cc..cc...",
+"...dd..dd...",
+"..kkk..kkk..",
+"............"];
+const BOSS = [
+"...hhhhhh...",
+"..hhhhhhhh..",
+"..hhsssseh..",
+"..hhssssh...",
+"...hssssh...",
+".ccccccccc..",
+"ccccddcccccw",
+"cscccddccscw",
+"cs.ccbbcc.sw",
+"...cccccc..w",
+"...ccddcc...",
+"..cccddccc..",
+"..ccc..ccc..",
+"..ddd..ddd..",
+".kkkk..kkkk.",
+"............"];
+function makeSprite(tpl, pal){
+  const c=document.createElement('canvas');c.width=12;c.height=16;const x=c.getContext('2d');
+  tpl.forEach((row,y)=>[...row].forEach((ch,i)=>{ if(pal[ch]){x.fillStyle=pal[ch];x.fillRect(i,y,1,1);} }));
+  return c;
+}
+const P = (h,s,c,d,b,w,k,e='#111')=>({h,s,c,d,b,w,k,e});
+
+// ================= 데이터 =================
+const SKILLS = {
+  slash:   {name:'청운검격', cost:0,  desc:'적 1명 14 피해, 기세 +1', target:'enemy'},
+  triple:  {name:'청운삼연검', cost:15, desc:'적 1명 7×3 피해, 기세 +1', target:'enemy'},
+  finisher:{name:'파천일검', cost:10, desc:'기세 전부 소모: 18 + 기세×14 피해. 강공 준비 중인 적을 파훼', target:'enemy', needMomentum:true},
+  breath:  {name:'운기조식', cost:0,  desc:'내력 +25, 이번 턴 받는 피해 절반. 강공을 막으면 반격', target:'self'},
+  dagger:  {name:'비수', cost:0, desc:'적 1명 9 피해 + 출혈(3턴, 턴당 5)', target:'enemy'},
+  acupoint:{name:'점혈수', cost:20, desc:'적 1명 1턴 기절. 강공 준비를 즉시 끊음', target:'enemy'},
+  pill:    {name:'회춘단', cost:20, desc:'아군 1명 HP 35 회복 + 상태이상 해제', target:'ally'},
+  rain:    {name:'만천화우', cost:18, desc:'적 전체 8 피해 + 출혈', target:'all'},
+  guard:   {name:'호신강기', cost:0, desc:'내력 +15, 받는 피해 절반. 강공을 막으면 반격', target:'self'},
+};
+function mkHero(){
+  return [
+    {id:'hero', name:'진무혁', title:'청운문 마지막 제자', hp:130, mhp:130, qi:40, mqi:70, atk:1, mom:0, maxMom:5,
+     skills:['slash','triple','finisher','breath'], spr:makeSprite(BODY,P('#2b1d14','#f0c090','#3d6fb0','#24426e','#d4a64a','#d8e4ee','#2a2018')), x:80, y:108},
+    {id:'sis', name:'소예린', title:'사매 · 암기와 의술', hp:90, mhp:90, qi:50, mqi:70, atk:1,
+     skills:['dagger','acupoint','pill','rain','guard'], spr:makeSprite(BODY,P('#120c10','#f3c9a0','#b0405a','#6e2438','#e7d6a0','#c0c0c0','#2a1a1a')), x:44, y:118},
+  ];
+}
+const ENEMY_T = {
+  bandit:{name:'흑풍채 졸개', hp:55, dmg:[9,13], heavy:26, pal:P('#1a1a1a','#d9a878','#4a4a4a','#2a2a2a','#7a1a1a','#999','#222')},
+  archer:{name:'흑풍채 궁수', hp:45, dmg:[11,15], heavy:22, aoe:true, pal:P('#3a2a14','#d9a878','#556b2f','#33401c','#7a5a2a','#a07040','#222')},
+  captain:{name:'흑풍채 부두목 철곰', hp:150, dmg:[14,18], heavy:42, big:true, pal:P('#2a1a0a','#c48858','#6b3a1a','#40220e','#aa2222','#888','#111')},
+  boss:{name:'혈랑문 사자 혈수귀', hp:300, dmg:[15,20], heavy:50, big:true, boss:true, pal:P('#d8d8d8','#e0c8b0','#5a0e12','#2a0508','#d4a64a','#ff4040','#111','#ff2020')},
+  wolf:{name:'혈랑문 살수', hp:65, dmg:[12,16], heavy:30, pal:P('#0a0a0a','#e0c8b0','#3a0a0e','#1a0405','#802020','#ccc','#111')},
+};
+const STAGES = [
+  {title:'제1장 · 폐허가 된 산문', text:'십 년 전, 혈랑문의 습격으로 청운문은 하룻밤 사이에 무너졌다.\n유일하게 살아남은 진무혁은 사매 소예린과 함께 폐허가 된 산문으로 돌아왔다.\n그러나 그곳은 이미 흑풍채 산적들의 소굴이 되어 있었다.', enemies:['bandit','bandit','archer']},
+  {title:'제2장 · 흑풍채의 부두목', text:'졸개들이 쓰러지자 거구의 사내가 도끼를 끌며 나타났다.\n"청운문? 그 이름 아직도 기억하는 놈이 있었나!"\n그의 허리에 걸린 것은… 사부님의 패옥이었다.', enemies:['bandit','captain','archer']},
+  {title:'제3장 · 혈랑의 그림자', text:'"흑풍채를 앞세워 산문을 감시하게 한 건 우리다."\n붉은 늑대 가면을 쓴 자가 모습을 드러냈다. 혈랑문의 사자, 혈수귀.\n사부님을 베었던 바로 그 검이 달빛에 번뜩인다.', enemies:['wolf','boss','wolf']},
+];
+const UPGRADES = [
+  {n:'청운심법 2성', d:'진무혁 최대 내력 +20, 내력 회복', f:s=>{s.party[0].mqi+=20;}},
+  {n:'예리한 검기', d:'진무혁 공격력 +25%', f:s=>{s.party[0].atk+=.25;}},
+  {n:'독 묻은 비수', d:'소예린 공격력 +30% (출혈 피해도 증가)', f:s=>{s.party[1].atk+=.3;}},
+  {n:'금강불괴', d:'두 사람 최대 HP +25', f:s=>{s.party.forEach(p=>{p.mhp+=25;p.hp+=25;});}},
+  {n:'기세 극한', d:'기세 최대치 +2 (파천일검 상한 증가)', f:s=>{s.party[0].maxMom+=2;}},
+  {n:'영약 대환단', d:'두 사람 HP·내력 완전 회복', f:s=>{s.party.forEach(p=>{p.hp=p.mhp;p.qi=p.mqi;});}},
+];
+
+// ================= 상태 =================
+const S = {party:mkHero(), enemies:[], stage:0, busy:false, turn:1, fx:[], shake:0, flash:0, actorIdx:0, pending:null};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const $=id=>document.getElementById(id);
+
+function spawn(stage){
+  const list=STAGES[stage].enemies;
+  S.enemies=list.map((k,i)=>{const t=ENEMY_T[k];
+    const e={...t, key:k, mhp:t.hp, hp:t.hp, bleed:0, stun:0, guard:false, charge:false, phase:1,
+      spr:makeSprite(t.big?BOSS:BODY,t.pal), x:200+i*38, y:100+(i%2)*14, scale:t.big?1.3:1};
+    return e;});
+  S.enemies.forEach(rollIntent);
+  S.turn=1;
+}
+function rollIntent(e){
+  if(e.hp<=0) return;
+  if(e.charge){ e.intent={type:'heavy'}; return; }
+  const r=Math.random();
+  const heavyChance = e.boss? (e.phase===2?.4:.3) : e.big?.3:.18;
+  if(r<heavyChance) e.intent={type:'charge'};
+  else if(r<heavyChance+.15 && !e.boss) e.intent={type:'defend'};
+  else e.intent={type:'attack', dmg:rnd(...e.dmg), aoe:e.aoe&&Math.random()<.5};
+}
+
+// ================= 로그/연출 =================
+function log(t,c=''){const d=document.createElement('div');d.className=c;d.textContent=t;$('log').appendChild(d);$('log').scrollTop=1e9;}
+function popup(x,y,t,col){S.fx.push({x,y,t,col,life:50});}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ================= 전투 로직 =================
+async function dealDamage(src, tgt, amt, label){
+  if(tgt.hp<=0) return 0;
+  let d=Math.round(amt);
+  if(tgt.guard) d=Math.round(d*.5);
+  tgt.hp=Math.max(0,tgt.hp-d);
+  tgt.hit=12; S.shake=Math.min(8,2+d/8);
+  popup(tgt.x+6,tgt.y-4,d,'#fff');
+  log(`${src.name} → ${tgt.name}: ${label} ${d} 피해`, S.party.includes(src)?'p':'e');
+  if(tgt.hp===0){ log(`${tgt.name} 쓰러짐!`,'s'); }
+  // 보스 2페이즈
+  if(tgt.boss && tgt.phase===1 && tgt.hp>0 && tgt.hp<tgt.mhp*.5){
+    tgt.phase=2; tgt.dmg=[19,25]; S.flash=20;
+    log('혈수귀: "흐흐… 혈랑마공, 제2성!" — 혈수귀가 광폭해진다!','s');
+    popup(tgt.x,tgt.y-20,'광폭화!','#ff4040');
+  }
+  return d;
+}
+function breakCharge(e, by){
+  if(e.charge || (e.intent&&e.intent.type==='charge')){
+    e.charge=false; e.stun=1; e.intent={type:'stunned'};
+    popup(e.x+6,e.y-16,'파훼!','#ffd76a'); log(`${by}이(가) ${e.name}의 강공을 파훼했다! (기절)`,'s'); S.flash=8;
+    return true;
+  }
+  return false;
+}
+async function useSkill(actor, key, target){
+  const sk=SKILLS[key]; actor.qi-=sk.cost; actor.lunge=10;
+  const A=actor.atk;
+  switch(key){
+    case 'slash': await dealDamage(actor,target,14*A,sk.name); gainMom(actor); break;
+    case 'triple': for(let i=0;i<3;i++){ await dealDamage(actor,target,7*A,sk.name); await wait(160);} gainMom(actor); break;
+    case 'finisher': {
+      const m=actor.mom; actor.mom=0;
+      await dealDamage(actor,target,(18+m*14)*A,`${sk.name}(기세${m})`);
+      if(m>=2) breakCharge(target,actor.name);
+      if(m>=4) S.flash=14;
+      break;}
+    case 'breath': actor.qi=Math.min(actor.mqi,actor.qi+25); actor.guard=true; actor.counter=true; popup(actor.x,actor.y-10,'운기','#7fd0ff'); log(`${actor.name}: 운기조식`,'p'); break;
+    case 'guard': actor.qi=Math.min(actor.mqi,actor.qi+15); actor.guard=true; actor.counter=true; popup(actor.x,actor.y-10,'호신','#7fd0ff'); log(`${actor.name}: 호신강기`,'p'); break;
+    case 'dagger': await dealDamage(actor,target,9*A,sk.name); if(target.hp>0){target.bleed=3; target.bleedDmg=5*A;} break;
+    case 'acupoint':
+      if(!breakCharge(target,actor.name)){ if(target.boss){ log(`${target.name}은(는) 혈도를 스스로 풀었다! (보스는 강공 준비 중에만 통함)`,'e'); } else { target.stun=1; target.intent={type:'stunned'}; popup(target.x+6,target.y-16,'점혈','#ffd76a'); log(`${actor.name}: ${target.name} 점혈! 1턴 행동불가`,'p'); } }
+      break;
+    case 'pill': target.hp=Math.min(target.mhp,target.hp+35); target.bleed=0; popup(target.x+6,target.y-6,'+35','#7dff8a'); log(`${actor.name}: ${target.name}에게 회춘단 (+35)`,'p'); break;
+    case 'rain': for(const e of S.enemies.filter(e=>e.hp>0)){ await dealDamage(actor,e,8*A,sk.name); if(e.hp>0){e.bleed=3; e.bleedDmg=4*A;} } break;
+  }
+  await wait(300);
+}
+function gainMom(a){ if(a.mom<a.maxMom){a.mom++; popup(a.x+6,a.y-14,`기세 ${a.mom}`,'#ffb347');} }
+
+async function enemyPhase(){
+  for(const e of S.enemies){
+    if(e.hp<=0) continue;
+    if(e.bleed>0){ e.bleed--; await dealDamage({name:'출혈'},e,e.bleedDmg,'출혈'); await wait(200); if(e.hp<=0) continue; }
+    if(e.stun>0){ e.stun--; log(`${e.name}은(는) 움직이지 못한다.`,'e'); continue; }
+    const alive=S.party.filter(p=>p.hp>0); if(!alive.length) return;
+    const it=e.intent; e.lunge=-10;
+    if(it.type==='defend'){ e.guard=true; log(`${e.name}: 방어 자세`,'e'); }
+    else if(it.type==='charge'){ e.charge=true; log(`${e.name}이(가) 기를 모은다… (다음 턴 강공!)`,'e'); popup(e.x+6,e.y-16,'!!','#ff5050'); }
+    else if(it.type==='heavy'){
+      e.charge=false;
+      const t=alive.sort((a,b)=>a.hp-b.hp)[0];
+      if(t.counter){ log(`${t.name}이(가) 강공을 받아낸다!`,'s'); await dealDamage(e,t,e.heavy,'강공'); await wait(200); await dealDamage(t,e,e.heavy*.8,'반격'); popup(t.x,t.y-18,'반격!','#ffd76a'); }
+      else { await dealDamage(e,t,e.heavy,'강공'); }
+    }
+    else if(it.type==='attack'){
+      if(it.aoe){ for(const t of alive){ await dealDamage(e,t,it.dmg*.6,'화살비'); } }
+      else { const t=alive[rnd(0,alive.length-1)]; await dealDamage(e,t,it.dmg,'공격'); }
+    }
+    await wait(350);
+    if(S.party.every(p=>p.hp<=0)) return;
+  }
+}
+
+// ================= 턴 흐름 =================
+function curActor(){ return S.party[S.actorIdx]; }
+function nextActor(){
+  while(S.actorIdx<S.party.length && S.party[S.actorIdx].hp<=0) S.actorIdx++;
+  return S.actorIdx<S.party.length;
+}
+async function startPlayerTurn(){
+  S.party.forEach(p=>{p.guard=false;p.counter=false; if(p.hp>0) p.qi=Math.min(p.mqi,p.qi+8);});
+  S.actorIdx=0; nextActor(); renderUI();
+}
+async function act(key, target){
+  S.busy=true; renderUI();
+  await useSkill(curActor(), key, target);
+  if(checkEnd()) return;
+  S.actorIdx++;
+  if(!nextActor()){
+    S.enemies.forEach(e=>e.guard=false);
+    await enemyPhase();
+    if(checkEnd()) return;
+    S.enemies.forEach(rollIntent); S.turn++;
+    log(`── ${S.turn}턴 ──`,'s');
+    await startPlayerTurn();
+  }
+  S.busy=false; renderUI();
+}
+function checkEnd(){
+  if(S.party.every(p=>p.hp<=0)){ S.busy=true; setTimeout(()=>showOverlay(`<h3>패배</h3>청운문의 불씨가 꺼졌다…<br><br><button onclick="restart()">처음부터 다시</button>`),600); return true; }
+  if(S.enemies.every(e=>e.hp<=0)){ S.busy=true; setTimeout(victory,700); return true; }
+  return false;
+}
+function victory(){
+  if(S.stage===STAGES.length-1){
+    showOverlay(`<h3>복수의 첫걸음</h3>혈수귀가 무릎을 꿇었다.<br>"혈랑문주께서… 너희를 가만두지 않을 것이다…"<br><br>사부님의 패옥을 되찾은 진무혁은 무너진 현판을 다시 세운다.<br><b>청운문, 재기(再起).</b><br><br><span class="tip">— 전투 프로토타입 끝. 총 ${S.totalTurns+S.turn}턴 소요 —</span><br><br><button onclick="restart()">다시 하기</button>`);
+    return;
+  }
+  S.totalTurns=(S.totalTurns||0)+S.turn;
+  S.party.forEach(p=>{ if(p.hp<=0)p.hp=1; p.hp=Math.min(p.mhp,p.hp+Math.round(p.mhp*.35)); p.qi=Math.min(p.mqi,p.qi+30); p.mom=0; p.bleed=0;});
+  const picks=[...UPGRADES].sort(()=>Math.random()-.5).slice(0,3);
+  window._picks=picks;
+  showOverlay(`<h3>승리! 깨달음을 얻다</h3>HP 35% · 내력 30 회복. 하나를 선택하라.<br><br>`+
+    picks.map((u,i)=>`<button onclick="pickUp(${i})">${u.n}<small>${u.d}</small></button>`).join('<br>'));
+}
+function pickUp(i){ window._picks[i].f(S); S.stage++; storyThenFight(); }
+function showOverlay(h){ $('obox').innerHTML=h; $('overlay').classList.remove('hidden'); }
+function storyThenFight(){
+  const st=STAGES[S.stage];
+  showOverlay(`<h3>${st.title}</h3>${st.text.replace(/\n/g,'<br>')}<br><br><button onclick="beginFight()">전투 개시</button>`);
+}
+function beginFight(){ $('overlay').classList.add('hidden'); $('log').innerHTML=''; spawn(S.stage); log(`${STAGES[S.stage].title} — 전투 시작`,'s'); S.busy=false; startPlayerTurn(); }
+function restart(){ S.party=mkHero(); S.stage=0; S.totalTurns=0; showIntro(); }
+function showIntro(){
+  showOverlay(`<h3>재기(再起) — 전투 프로토타입</h3>망한 문파를 일으키고 원수에게 복수하는 무협 RPG의 전투 시스템 시험판입니다.<br><br>
+  <b>핵심 규칙</b><br>
+  · 적 머리 위 <b>의도</b>를 보고 대응하세요. <span style="color:#ff5050">☠ 기 모으기</span>는 다음 턴 강공입니다.<br>
+  · 강공은 <b>점혈수</b> 또는 <b>기세 2 이상 파천일검</b>으로 파훼(기절)할 수 있습니다.<br>
+  · 파훼 못 하면 <b>운기조식/호신강기</b>로 버티면 반격합니다.<br>
+  · 진무혁은 공격할 때마다 <b>기세</b>가 쌓이고, 파천일검으로 한꺼번에 터뜨립니다.<br>
+  · 내력은 매 턴 8씩 회복됩니다.<br><br><button onclick="storyThenFight()">시작</button>`);
+}
+
+// ================= UI =================
+function renderUI(){
+  const a=curActor(); const box=$('actions'); box.innerHTML='';
+  if(!a||S.busy){ $('who').textContent=S.busy?'…':'-'; $('tip').textContent=''; return; }
+  $('who').textContent=`${a.name} 의 차례 (내력 ${a.qi}/${a.mqi}${a.mom!==undefined?` · 기세 ${a.mom}/${a.maxMom}`:''})`;
+  if(S.pending){
+    const sk=SKILLS[S.pending];
+    const list = sk.target==='enemy'? S.enemies.filter(e=>e.hp>0) : S.party.filter(p=>p.hp>0);
+    list.forEach(t=>{const b=document.createElement('button'); b.innerHTML=`${t.name}<small>HP ${t.hp}/${t.mhp}</small>`; b.onclick=()=>{const k=S.pending;S.pending=null;act(k,t);}; box.appendChild(b);});
+    const c=document.createElement('button'); c.textContent='← 취소'; c.onclick=()=>{S.pending=null;renderUI();}; box.appendChild(c);
+    $('tip').textContent='대상을 선택하세요 (화면의 적을 클릭해도 됩니다)'; return;
+  }
+  for(const k of a.skills){
+    const sk=SKILLS[k]; const b=document.createElement('button');
+    b.innerHTML=`${sk.name} ${sk.cost?`[내력 ${sk.cost}]`:''}<small>${sk.desc}</small>`;
+    b.disabled = a.qi<sk.cost || (sk.needMomentum && !a.mom);
+    b.onclick=()=>{ if(sk.target==='self') act(k,a); else if(sk.target==='all') act(k,null); else {S.pending=k; renderUI();} };
+    box.appendChild(b);
+  }
+  $('tip').textContent='단축키: 1~5 기술 선택';
+}
+document.addEventListener('keydown',ev=>{
+  if(S.busy||S.pending) return; const n=+ev.key; const a=curActor();
+  if(a && n>=1 && n<=a.skills.length){ const btn=$('actions').children[n-1]; if(btn&&!btn.disabled) btn.click(); }
+});
+$('cv').addEventListener('click',ev=>{
+  if(!S.pending||S.busy) return; const r=ev.target.getBoundingClientRect();
+  const mx=(ev.clientX-r.left)*320/r.width, my=(ev.clientY-r.top)*180/r.height;
+  const sk=SKILLS[S.pending];
+  if(sk.target!=='enemy') return;
+  const e=S.enemies.find(e=>e.hp>0 && mx>e.x-4 && mx<e.x+12*1.3*1+8 && my>e.y-10 && my<e.y+30);
+  if(e){ const k=S.pending; S.pending=null; act(k,e); }
+});
+
+// ================= 렌더 =================
+const cv=$('cv'), g=cv.getContext('2d'); g.imageSmoothingEnabled=false;
+const stars=[...Array(40)].map(()=>[Math.random()*320,Math.random()*70]);
+function drawBG(t){
+  const night=S.stage===2;
+  const grd=g.createLinearGradient(0,0,0,180);
+  grd.addColorStop(0,night?'#0b0618':'#2a1a3a'); grd.addColorStop(.6,night?'#3a0c18':'#c0683a'); grd.addColorStop(1,'#1a0f08');
+  g.fillStyle=grd; g.fillRect(0,0,320,180);
+  if(night){ g.fillStyle='#fff'; stars.forEach(([x,y])=>g.fillRect(x|0,y|0,1,1)); g.fillStyle='#ffdddd'; g.fillRect(250,18,14,14); g.fillStyle='#0b0618'; g.fillRect(254,16,12,12); }
+  else { g.fillStyle='#ffcf70'; g.fillRect(240,40,18,18); }
+  // 먼 산
+  g.fillStyle=night?'#1a0a14':'#4a2a2a';
+  for(let x=0;x<320;x+=2){const h=60+Math.sin(x*.03)*14+Math.sin(x*.11)*5; g.fillRect(x,h,2,180-h);}
+  g.fillStyle=night?'#120610':'#2e1a16';
+  for(let x=0;x<320;x+=2){const h=88+Math.sin(x*.05+2)*8; g.fillRect(x,h,2,180-h);}
+  // 무너진 산문
+  g.fillStyle='#3a2216'; g.fillRect(130,70,6,60); g.fillRect(186,84,6,46);
+  g.fillStyle='#5a2a1a'; g.fillRect(122,66,46,6); g.fillStyle='#2a1810'; g.fillRect(160,74,30,4);
+  g.fillStyle='#d4a64a'; g.fillRect(140,72,16,6); g.fillStyle='#2a1810'; g.fillRect(150,72,2,6);
+  // 바닥
+  g.fillStyle='#2a1c12'; g.fillRect(0,130,320,50);
+  g.fillStyle='#3a281a'; for(let i=0;i<20;i++) g.fillRect((i*37+7)%320,134+(i*13)%40,8,2);
+  // 떨어지는 잎
+  g.fillStyle=night?'#a01020':'#d06030';
+  for(let i=0;i<12;i++){const x=(i*53+t*.02*(1+i%3))%330-5, y=(i*29+t*.03)%180; g.fillRect(x|0,y|0,2,1);}
+}
+function bar(x,y,w,v,m,col){ g.fillStyle='#000'; g.fillRect(x-1,y-1,w+2,4); g.fillStyle='#400'; g.fillRect(x,y,w,2); g.fillStyle=col; g.fillRect(x,y,Math.round(w*Math.max(0,v)/m),2); }
+function text(t,x,y,col,size=8){ g.font=`${size}px monospace`; g.fillStyle='#000'; g.fillText(t,x+1,y+1); g.fillStyle=col; g.fillText(t,x,y); }
+function drawUnit(u, flip, t){
+  if(u.hp<=0){ g.globalAlpha=.25; }
+  const sc=(u.scale||1)*1.5;
+  let ox=0; if(u.lunge){ ox=u.lunge>0? Math.sin(u.lunge/10*Math.PI)*10 : -Math.sin(-u.lunge/10*Math.PI)*10; u.lunge+= u.lunge>0?-1:1; }
+  if(u.hit){ ox+= (u.hit%2?2:-2); u.hit--; }
+  const bob = u.hp>0? Math.round(Math.sin(t/300+u.x)*1):0;
+  const w=12*sc,h=16*sc;
+  g.save(); g.translate(Math.round(u.x+ox+(flip?w:0)), Math.round(u.y+bob-(h-24)));
+  if(flip) g.scale(-1,1);
+  // 그림자
+  g.fillStyle='rgba(0,0,0,.4)'; g.fillRect(2*sc,15*sc,8*sc,2);
+  g.drawImage(u.spr,0,0,w,h);
+  if(u.hit&&u.hit>8){ g.globalCompositeOperation='source-atop'; g.fillStyle='#fff'; g.fillRect(0,0,w,h);}
+  g.restore(); g.globalAlpha=1;
+  if(u.hp<=0) return;
+  const by=u.y-(h-24)-6;
+  bar(u.x,by,w,u.hp,u.mhp,flip?'#e04040':'#50d060');
+  if(u.mqi) bar(u.x,by+4,w,u.qi,u.mqi,'#5090ff');
+  if(u.guard){ g.strokeStyle='#7fd0ff'; g.strokeRect(u.x-2,by+8,w+4,h); }
+  if(u.bleed){ text('血'+u.bleed,u.x+w-4,u.y+h-(h-24)+2,'#ff4040',7); }
+  if(u.mom){ for(let i=0;i<u.mom;i++){ g.fillStyle='#ffb347'; g.fillRect(u.x+i*4,by-4,3,3);} }
+  if(flip && u.intent){
+    const it=u.intent; let s='',c='#fff';
+    if(it.type==='attack'){ s=(it.aoe?'광역 ':'공격 ')+(it.aoe?Math.round(it.dmg*.6):it.dmg); c='#ffcf70'; }
+    if(it.type==='defend'){ s='방어'; c='#7fd0ff'; }
+    if(it.type==='charge'){ s='!기 모음!'; c='#ff5050'; }
+    if(it.type==='heavy'){ s='!!강공 '+u.heavy; c= (t/150|0)%2?'#ff2020':'#ffffff'; }
+    if(it.type==='stunned'){ s='기절'; c='#ffd76a'; }
+    text(s,u.x-2,by-6,c,8);
+  }
+  if(S.pending && SKILLS[S.pending].target==='enemy' && flip){ g.strokeStyle=(t/200|0)%2?'#ffd76a':'#fff'; g.strokeRect(u.x-3,u.y-(h-24)-3,w+6,h+6); }
+}
+function loop(t){
+  g.save();
+  if(S.shake>0){ g.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake); S.shake*=.85; if(S.shake<.3)S.shake=0; }
+  drawBG(t);
+  S.party.forEach(p=>drawUnit(p,false,t));
+  S.enemies.forEach(e=>drawUnit(e,true,t));
+  S.fx=S.fx.filter(f=>f.life-->0);
+  S.fx.forEach(f=>text(String(f.t),f.x,f.y-(50-f.life)*.4,f.col,10));
+  if(S.flash>0){ g.fillStyle=`rgba(255,240,200,${S.flash/30})`; g.fillRect(-10,-10,340,200); S.flash--; }
+  g.restore();
+  if(S.enemies.length) text(`${STAGES[S.stage].title}  ·  ${S.turn}턴`,4,10,'#ffd76a',8);
+  const a=curActor(); if(a&&!S.busy&&a.hp>0){ g.fillStyle='#ffd76a'; g.fillRect(a.x+7,a.y-30+Math.sin(t/150)*2,4,3); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+showIntro();
+</script>
+</body>
+</html>
