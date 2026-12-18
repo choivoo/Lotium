@@ -28,3 +28,9 @@ godot --headless --path godot --export-release "Web" ../build/web/index.html
 # 안드로이드 APK (Android SDK 34 + JDK, ~/.config/godot/editor_settings-4.4.tres 에 경로 설정)
 godot --headless --path godot --export-debug "Android" ../build/android/jaegi.apk
 ```
+
+## 아트 파이프라인 (Codex CLI · ChatGPT 계정)
+- `tools/codex/gen.sh` — Codex 이미지 생성 1장 (참조 이미지 첨부 가능)
+- `tools/codex/batch_sprites.sh` / `batch_portraits.sh` / `batch_scenes.sh` — 도트 시트·대화 일러스트·컷인/CG/VFX 일괄 생성 → `art/`
+- `tools/codex/import_art.py` — 마젠타 키잉, 도트 격자 자동 검출로 진짜 픽셀 해상도 복원, 포즈 분리·정렬 → `godot/assets/px`, `portraits`, `cutins`, `cg`, `vfx`
+- `tools/codex/gen_vfx.py` — 픽셀 VFX 8프레임 절차 생성

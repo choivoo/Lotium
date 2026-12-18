@@ -181,26 +181,49 @@ func _set_mood(night: bool) -> void:
 func _place_camera() -> void:
 	var center := Vector3(4.3, 0.6, 4.3)
 	var dist := 17.5 * cam_zoom
-	var pitch := deg_to_rad(33.0)
+	var pitch := deg_to_rad(27.0)
 	var yaw := deg_to_rad(cam_yaw)
 	var off := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
 	cam.position = center + off
 	cam.look_at(center, Vector3.UP)
 
+var _px_cache := {}
+func _px_meta(id: String) -> Dictionary:
+	if not _px_cache.has(id):
+		var m := {}
+		var jp := "res://assets/px/%s.json" % id
+		if FileAccess.file_exists(jp): m = JSON.parse_string(FileAccess.open(jp, FileAccess.READ).get_as_text())
+		_px_cache[id] = m
+	return _px_cache[id]
+
+## 캐릭터 스프라이트: AI로 그린 6포즈 도트(assets/px) — 없으면 구형 24fps 시트(assets/chars)
+const PX_HEIGHT := {"bear": 2.1, "king": 2.2, "boss": 1.85, "baek": 1.75, "hye": 1.7}
 func _sprite(id: String, big := false) -> Sprite3D:
 	var s := Sprite3D.new()
-	s.texture = load("res://assets/chars/%s.png" % id)
-	s.hframes = 24; s.vframes = 4
-	s.pixel_size = 0.034 if not big else 0.04
+	var meta := _px_meta(id)
+	if not meta.is_empty():
+		s.texture = load("res://assets/px/%s.png" % id)
+		s.hframes = int(meta.frames); s.vframes = 1
+		# 머리 높이 기준으로 세계 크기 통일 (캐릭터별 도트 밀도 차이 보정)
+		var body_h: float = float(meta.get("body_h", meta.h))
+		s.pixel_size = PX_HEIGHT.get(id, 1.6) / body_h
+		s.offset = Vector2(meta.w / 2.0 - float(meta.head_x), meta.h / 2.0 - 1.0)
+		s.set_meta("px", true)
+		s.set_meta("ox", s.offset.x)
+	else:
+		s.texture = load("res://assets/chars/%s.png" % id)
+		s.hframes = 24; s.vframes = 4
+		s.pixel_size = 0.034 if not big else 0.04
+		s.offset = Vector2(0, FH / 2 - 2)
+		s.set_meta("px", false)
 	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	s.shaded = false
-	s.offset = Vector2(0, FH / 2 - 2)
 	s.set_meta("anim", "idle"); s.set_meta("t0", -randf() * 2.0)
 	var sh := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.32; cm.bottom_radius = 0.32; cm.height = 0.01
+	cm.top_radius = 0.34; cm.bottom_radius = 0.34; cm.height = 0.01
 	sh.mesh = cm
 	var smat := StandardMaterial3D.new()
 	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -211,6 +234,10 @@ func _sprite(id: String, big := false) -> Sprite3D:
 	s.add_child(sh)
 	return s
 
+func face(s: Sprite3D, left: bool) -> void:
+	s.flip_h = left
+	if s.get_meta("px", false): s.offset.x = -float(s.get_meta("ox")) if left else float(s.get_meta("ox"))
+
 ## 24fps 애니메이션: idle/walk 반복, attack/hurt 1회 후 idle
 func set_anim(s: Sprite3D, a: String) -> void:
 	if s == null: return
@@ -219,21 +246,54 @@ func set_anim(s: Sprite3D, a: String) -> void:
 
 func _anim_step(s: Sprite3D) -> void:
 	var a: String = s.get_meta("anim")
+	var f := int((anim_t - float(s.get_meta("t0"))) * 24.0)   # 24fps 틱
+	if s.get_meta("px", false):
+		var n := s.hframes
+		var six := n >= 6
+		var fr := 0; var sy := 1.0; var sx := 1.0; var jit := 0.0
+		match a:
+			"idle":
+				fr = 0
+				sy = 1.0 + 0.018 * sin(f / 24.0 * TAU * 0.8)   # 호흡
+				sx = 1.0 - 0.008 * sin(f / 24.0 * TAU * 0.8)
+			"walk":
+				var step := (f / 5) % 4
+				fr = [1, 0 if not six else 2, 1 if not six else 2, 0][step] if not six else [1, 1, 2, 2][step]
+				sy = 1.0 - 0.03 * absf(sin(f / 10.0 * PI))
+			"attack":
+				if f < 5: fr = 3 if six else 0; sx = 0.96; sy = 1.04
+				elif f < 14: fr = 4 if six else 2; sx = 1.06; sy = 0.97
+				else:
+					s.set_meta("anim", "idle"); s.set_meta("t0", anim_t)
+			"hurt":
+				fr = 5 if six else 3
+				jit = (0.04 if f % 2 == 0 else -0.04) if f < 8 else 0.0
+				if f >= 10: s.set_meta("anim", "idle"); s.set_meta("t0", anim_t)
+		s.frame = clampi(fr, 0, n - 1)
+		s.scale = Vector3(sx, sy, 1.0)
+		var base_ox: float = float(s.get_meta("ox"))
+		s.offset.x = (-base_ox if s.flip_h else base_ox) + jit / s.pixel_size
+		return
 	var r: Array = ROWS[a]
-	var f := int((anim_t - float(s.get_meta("t0"))) * 24.0)
 	if not r[2] and f >= r[1]:
 		s.set_meta("anim", "idle"); s.set_meta("t0", anim_t); a = "idle"; r = ROWS[a]; f = 0
 	s.frame = r[0] * 24 + posmod(f, r[1])
 
 func _make_sprite(u: Unit) -> void:
 	var s := _sprite(u.id, u.big)
-	s.flip_h = not u.hero
+	face(s, not u.hero)
 	u.node = s
 	u.tex = s.texture
 	broot.add_child(s)
 	var at := AtlasTexture.new()
 	at.atlas = u.tex
-	at.region = Rect2(12, 4, 24, 24)
+	if s.get_meta("px", false):
+		var mt := _px_meta(u.id)
+		var hx := int(mt.head_x); var top := int(mt.h) - int(mt.body_h)
+		var sz := int(float(mt.body_h) * 0.42)
+		at.region = Rect2(hx - sz / 2, top, sz, sz)
+	else:
+		at.region = Rect2(12, 4, 24, 24)
 	u.portrait = at
 
 func tile_world(p: Vector2i) -> Vector3:
@@ -395,7 +455,11 @@ func foe_phase() -> void:
 				pop(e, "자세 붕괴", Color("9fd8ff")); await wait(0.35); continue
 			await move_unit(e, p["from"])
 		if p.tiles.is_empty(): continue
+		if p.heavy and e.boss and not e.has_meta("cut"):
+			e.set_meta("cut", true)
+			await cutin(e.id, "혈랑마공" if e.id in ["boss", "king"] else "강공", Color("b01818"))
 		lunge(e, p.tiles[0])
+		for tt in p.tiles: spawn_fx("blood" if p.heavy else "hit", tile_world(tt), 2.2 if p.heavy else 1.5)
 		await wait(0.12)
 		for t in p.tiles:
 			var h := unit_at(t)
@@ -452,7 +516,18 @@ func do_skill(u: Unit, key: String, t: Vector2i) -> void:
 	var s: Dictionary = GameData.SKILLS[key]
 	u.qi -= s.c
 	var o := unit_at(t)
+	if ULT.has(key) and ULT[key] == u.id:
+		await cutin(u.id, s.n, Color("3a6ad0") if u.id in ["jin", "hye"] else Color("d23a2a"))
 	if o and o != u: lunge(u, t)
+	var fxn: String = SKILL_FX.get(key, "hit")
+	if key in ["rain", "volley"]:
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				if (dx + dy) % 2 == 0: spawn_fx(fxn, tile_world(t + Vector2i(dx, dy)), 1.6)
+	elif key == "fin":
+		spawn_fx("slash", tile_world(t), 2.6); spawn_fx("gold", tile_world(t), 2.2)
+	else:
+		spawn_fx(fxn, tile_world(t), 1.8)
 	match key:
 		"slash":
 			hurt(u, o, 14); gain_mom(u)
@@ -649,7 +724,7 @@ func _spawn_rock(p: Vector2i) -> void:
 func _victory() -> void:
 	var st: Dictionary = GameData.STAGES[stage]
 	if stage == GameData.STAGES.size() - 1:
-		show_dialog(GameData.ENDING, [["처음부터 다시", _new_game]])
+		show_dialog(GameData.ENDING, [["처음부터 다시", _new_game]], "end")
 		return
 	for h in heroes:
 		if h.hp <= 0: h.hp = 1
@@ -693,7 +768,7 @@ func _title_screen() -> void:
 	w_pos = Vector3(30, 0, -20); w_pos.y = w_height(30, -20)
 	var c := w_pos + Vector3(0, 2, 0)
 	wcam.position = c + Vector3(30, 26, 30); wcam.look_at(c, Vector3.UP)
-	show_dialog([["narr", "", "재기(再起)\n망한 문파 청운문을 다시 일으키고, 원수 혈랑문에게 복수하라.\n\n· 제자를 눌러 푸른 칸으로 이동 → 기술 선택 → 노란 칸의 대상 선택\n· 붉은 칸은 적의 다음 공격 예고. 피하거나, 막거나, 먼저 끊어라.\n· 터치: 대상을 한 번 눌러 확인, 한 번 더 눌러 결정\n· 대륙: 땅을 눌러 이동, 금빛 기둥이 다음 목적지"]], [["시작", _go_world]])
+	show_dialog([["narr", "", "재기(再起)\n망한 문파 청운문을 다시 일으키고, 원수 혈랑문에게 복수하라.\n\n· 제자를 눌러 푸른 칸으로 이동 → 기술 선택 → 노란 칸의 대상 선택\n· 붉은 칸은 적의 다음 공격 예고. 피하거나, 막거나, 먼저 끊어라.\n· 터치: 대상을 한 번 눌러 확인, 한 번 더 눌러 결정\n· 대륙: 땅을 눌러 이동, 금빛 기둥이 다음 목적지"]], [["시작", _go_world]], "title")
 
 func _stage_intro() -> void:
 	var st: Dictionary = GameData.STAGES[stage]
@@ -702,7 +777,7 @@ func _stage_intro() -> void:
 	if st.has("join") and not _has(st.join):
 		_join(st.join)
 		lines.append(["narr", "", "%s 합류!" % GameData.HEROES[st.join].name])
-	show_dialog(lines, [["전투 개시", func(): _enter_battle()]])
+	show_dialog(lines, [["전투 개시", func(): _enter_battle()]], "ch%d" % stage)
 
 func _enter_battle() -> void:
 	in_world = false
@@ -746,6 +821,17 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if i < sel.skills.size(): _choose_skill(sel.skills[i])
 
 func pick(sp: Vector2):
+	# 캐릭터 몸통을 눌러도 그 칸 선택
+	var best = null; var bd := 1e9
+	for u in heroes + foes:
+		if u.hp <= 0 or u.node == null or not u.node.visible: continue
+		var foot := cam.unproject_position(u.node.position)
+		var head := cam.unproject_position(u.node.position + Vector3(0, 1.6 if not u.big else 2.0, 0))
+		var hw := absf(foot.y - head.y) * 0.32
+		if sp.x > foot.x - hw and sp.x < foot.x + hw and sp.y < foot.y + 6 and sp.y > head.y:
+			var d := absf(sp.x - foot.x) + (foot.y - sp.y) * 0.1
+			if d < bd: bd = d; best = u.pos
+	if best != null: return best
 	var o := cam.project_ray_origin(sp)
 	var d := cam.project_ray_normal(sp)
 	if absf(d.y) < 0.001: return null
@@ -878,6 +964,7 @@ func _build_ui() -> void:
 
 	w_preview = Label.new()
 	w_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	w_preview.custom_minimum_size = Vector2(214, 0)
 	w_preview.add_theme_font_size_override("font_size", 14)
 	w_preview.add_theme_color_override("font_color", Color("cfe0d8"))
 	w_menu_box.add_child(w_preview)
@@ -938,6 +1025,7 @@ func _place_menu() -> void:
 	if sel == null: return
 	# 모바일 엄지 위치: 오른쪽 아래 고정
 	var vs := get_viewport().get_visible_rect().size
+	w_menu.size = w_menu.get_combined_minimum_size()
 	w_menu.position = Vector2(vs.x - w_menu.size.x - 12, vs.y - w_menu.size.y - 78)
 
 func refresh_ui() -> void:
@@ -1119,71 +1207,107 @@ func _draw_overlay() -> void:
 		overlay.draw_string(font_b, sp - Vector2(60, 0), pp.text, HORIZONTAL_ALIGNMENT_CENTER, 120, sz, c)
 
 # ================= 대화창 (초상화 일러스트 자리) =================
-func show_dialog(lines: Array, choices: Array) -> void:
+func show_dialog(lines: Array, choices: Array, bg := "") -> void:
 	busy = true
 	w_menu.visible = false
 	for c in w_dialog.get_children(): c.queue_free()
 	w_dialog.visible = true
 	var idx := [0]
-	var box := HBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 0)
-	w_dialog.add_child(box)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	w_dialog.add_child(root)
+	# 장 일러스트(CG) 배경
+	var bgp := "res://assets/cg/%s.png" % bg
+	if bg != "" and ResourceLoader.exists(bgp):
+		var bgr := TextureRect.new()
+		bgr.texture = load(bgp)
+		bgr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bgr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bgr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bgr.modulate = Color(0.85, 0.85, 0.85)
+		root.add_child(bgr)
 	var por := TextureRect.new()
-	por.custom_minimum_size = Vector2(300, 420)
 	por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	por.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	por.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	por.size_flags_vertical = Control.SIZE_SHRINK_END
-	box.add_child(por)
+	por.anchor_top = 0.12; por.anchor_bottom = 1.0; por.anchor_left = 0.0; por.anchor_right = 0.0
+	por.offset_left = 10; por.offset_right = 470; por.offset_bottom = -30
+	root.add_child(por)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(640, 0)
-	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	var ps := _style(Color(0.08, 0.06, 0.07, 0.9), Color("8a6a48"), 2)
+	ps.set_content_margin_all(18); ps.content_margin_left = 30
+	panel.add_theme_stylebox_override("panel", ps)
+	panel.anchor_left = 0.0; panel.anchor_right = 1.0; panel.anchor_top = 1.0; panel.anchor_bottom = 1.0
+	panel.offset_left = 20; panel.offset_right = -20; panel.offset_top = -190; panel.offset_bottom = -14
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(panel)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	panel.add_child(v)
-	box.add_child(panel)
+	var tag := PanelContainer.new()
+	var ts := _style(Color("2a1c18"), Color("c9a36a"), 2); ts.set_content_margin_all(5); ts.content_margin_left = 18; ts.content_margin_right = 18
+	tag.add_theme_stylebox_override("panel", ts)
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var nm := Label.new()
 	nm.add_theme_font_override("font", font_b)
-	nm.add_theme_font_size_override("font_size", 22)
+	nm.add_theme_font_size_override("font_size", 20)
 	nm.add_theme_color_override("font_color", Color("f4e6b0"))
-	v.add_child(nm)
+	tag.add_child(nm)
+	v.add_child(tag)
+	por.move_to_front()
 	var tx := Label.new()
 	tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tx.add_theme_font_size_override("font_size", 19)
-	tx.custom_minimum_size = Vector2(600, 96)
+	tx.add_theme_font_size_override("font_size", 21)
+	tx.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(tx)
-	var btns := VBoxContainer.new()
+	var btns := HBoxContainer.new()
+	btns.alignment = BoxContainer.ALIGNMENT_END
+	btns.add_theme_constant_override("separation", 8)
 	v.add_child(btns)
 	var sl := [null]
 	sl[0] = func():
 		var ln: Array = lines[idx[0]]
-		nm.text = GameData.SPEAKER.get(ln[0], "")
+		panel.offset_top = -190
+		var who: String = GameData.SPEAKER.get(ln[0], "")
+		nm.text = who; tag.visible = who != ""
 		tx.text = ln[2]
 		tx.visible_ratio = 0.0
 		var tw := create_tween()
 		tw.tween_property(tx, "visible_ratio", 1.0, 0.02 * ln[2].length())
-		por.texture = _portrait_for(ln[0], ln[1])
+		var pt := _portrait_for(ln[0], ln[1])
+		por.texture = pt
+		por.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pt is AtlasTexture else CanvasItem.TEXTURE_FILTER_LINEAR
+		var has_por := pt != null
+		panel.offset_left = 20
+		tx.custom_minimum_size.x = 0
+		ps.content_margin_left = 420 if has_por else 30
+		if has_por and pt is not AtlasTexture:
+			por.modulate = Color(1, 1, 1, 0); create_tween().tween_property(por, "modulate:a", 1.0, 0.15)
 		for c in btns.get_children(): c.queue_free()
 		if idx[0] < lines.size() - 1:
-			var nb := Button.new(); nb.text = "다음 ▶"; nb.custom_minimum_size = Vector2(0, 48)
+			var nb := Button.new(); nb.text = "다음 ▶"; nb.custom_minimum_size = Vector2(140, 46)
 			nb.pressed.connect(func(): idx[0] += 1; sl[0].call())
 			btns.add_child(nb)
 		else:
 			for ch in choices:
-				var b := Button.new(); b.text = ch[0]; b.custom_minimum_size = Vector2(0, 52)
+				var b := Button.new(); b.text = ch[0]; b.custom_minimum_size = Vector2(140, 46)
 				b.pressed.connect(func(): w_dialog.visible = false; busy = false; ch[1].call())
 				btns.add_child(b)
 	sl[0].call()
 
+const EXPR := {"": "neutral", "determined": "neutral", "smile": "smile", "laugh": "smile", "smirk": "smile",
+	"angry": "angry", "shock": "angry", "sad": "sad", "hurt": "sad", "worried": "sad"}
+
 func _portrait_for(who: String, expr: String) -> Texture2D:
 	if who == "narr": return null
-	# 나노바나나 일러스트가 있으면 사용: assets/portraits/{id}_{표정}.png → {id}.png → 도트 스프라이트
-	for path in ["res://assets/portraits/%s_%s.png" % [who, expr], "res://assets/portraits/%s.png" % who]:
+	var e: String = EXPR.get(expr, "neutral")
+	for path in ["res://assets/portraits/%s_%s.png" % [who, e], "res://assets/portraits/%s_neutral.png" % who]:
 		if ResourceLoader.exists(path): return load(path)
+	var cp := "res://assets/px/%s.png" % who
+	if not ResourceLoader.exists(cp): return null
 	var at := AtlasTexture.new()
-	at.atlas = load("res://assets/chars/%s.png" % who)
-	at.region = Rect2(0, 0, FW, FH)
+	at.atlas = load(cp)
+	var meta := _px_meta(who)
+	at.region = Rect2(0, 0, meta.w, meta.h)
 	return at
 
 func _help() -> void:
@@ -1392,12 +1516,12 @@ func _world_process(dt: float) -> void:
 		if i > 0 and w_trail.size() <= idx: p = w_pos + Vector3(0.6 * i, 0, 0.6 * i)
 		if s.position.distance_to(p) > 0.02:
 			var dx := (wcam.global_transform.basis.inverse() * (p - s.position)).x
-			if absf(dx) > 0.01: s.flip_h = dx < 0
+			if absf(dx) > 0.01: face(s, dx < 0)
 		s.position = p
 		set_anim(s, "walk" if moving else "idle")
 		_anim_step(s)
 	# 카메라
-	var pitch := deg_to_rad(42.0)
+	var pitch := deg_to_rad(32.0)
 	var dist := 20.0 * w_zoom
 	var center := w_pos + Vector3(0, 1.0, 0)
 	var want := center + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
@@ -1464,3 +1588,78 @@ func _party_info() -> void:
 	for u in party:
 		t += "%s — %s   체력 %d/%d · 내력 %d/%d\n" % [u.name, u.title, u.hp, u.mhp, u.qi, u.mqi]
 	show_dialog([["narr", "", t]], [["닫기", func(): busy = false]])
+
+# ================= 궁극기 컷인 · 픽셀 VFX =================
+const ULT := {"fin": "jin", "rain": "ye", "roar": "baek", "snipe": "yeon", "mercy": "hye"}
+const SKILL_FX := {"slash": "slash", "dash": "ice", "fin": "slash", "dagger": "hit", "acu": "hit", "pill": "heal",
+	"rain": "petal", "palm": "hit", "roar": "gold", "arrow": "hit", "snipe": "fire", "volley": "fire",
+	"hawk": "gold", "staff": "hit", "mantra": "gold", "mercy": "heal", "bell": "gold", "breath": "ice", "iron": "gold"}
+var cut_layer: CanvasLayer
+
+func cutin(id: String, title: String, color := Color("d23a2a")) -> void:
+	if cut_layer == null:
+		cut_layer = CanvasLayer.new(); cut_layer.layer = 5; add_child(cut_layer)
+	var vs := get_viewport().get_visible_rect().size
+	var root := Control.new(); root.size = vs; root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cut_layer.add_child(root)
+	var dim := ColorRect.new(); dim.color = Color(0, 0, 0, 0.0); dim.size = vs
+	root.add_child(dim)
+	var bh := vs.y * 0.38
+	var band := Control.new(); band.position = Vector2(vs.x, vs.y / 2 - bh / 2); band.size = Vector2(vs.x, bh); band.clip_contents = true
+	root.add_child(band)
+	var bgc := ColorRect.new(); bgc.color = color.darkened(0.55); bgc.size = band.size
+	band.add_child(bgc)
+	var cp := "res://assets/cutins/%s.jpg" % id
+	if ResourceLoader.exists(cp):
+		var tr := TextureRect.new(); tr.texture = load(cp); tr.size = band.size
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		band.add_child(tr)
+	else:
+		var pt := _portrait_for(id, "angry")
+		if pt:
+			var tr2 := TextureRect.new(); tr2.texture = pt
+			tr2.position = Vector2(vs.x * 0.45, -bh * 0.1); tr2.size = Vector2(bh * 1.3, bh * 1.3)
+			tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+			band.add_child(tr2)
+	for yy in [0.0, bh - 4]:
+		var ln := ColorRect.new(); ln.color = Color("e8c070"); ln.position = Vector2(0, yy); ln.size = Vector2(vs.x, 4)
+		band.add_child(ln)
+	var lb := Label.new(); lb.text = title
+	lb.add_theme_font_override("font", font_b); lb.add_theme_font_size_override("font_size", 72)
+	lb.add_theme_color_override("font_color", Color("fff4e0"))
+	lb.add_theme_color_override("font_outline_color", color.darkened(0.3)); lb.add_theme_constant_override("outline_size", 18)
+	lb.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); lb.add_theme_constant_override("shadow_offset_x", 5); lb.add_theme_constant_override("shadow_offset_y", 5)
+	lb.position = Vector2(60, vs.y / 2 + bh / 2 - 110); lb.modulate.a = 0.0
+	root.add_child(lb)
+	var tw := create_tween()
+	tw.tween_property(dim, "color:a", 0.55, 0.1)
+	tw.parallel().tween_property(band, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lb, "modulate:a", 1.0, 0.08)
+	tw.parallel().tween_property(lb, "position:x", 90.0, 0.7)
+	tw.tween_property(band, "position:x", -vs.x, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(lb, "modulate:a", 0.0, 0.12)
+	tw.parallel().tween_property(dim, "color:a", 0.0, 0.16)
+	shake = 0.15
+	await tw.finished
+	root.queue_free()
+
+func spawn_fx(name: String, pos: Vector3, size := 1.8) -> void:
+	var tp := "res://assets/vfx/%s.png" % name
+	if not ResourceLoader.exists(tp): return
+	var meta: Dictionary = JSON.parse_string(FileAccess.open("res://assets/vfx/%s.json" % name, FileAccess.READ).get_as_text())
+	var sp := Sprite3D.new()
+	sp.texture = load(tp)
+	sp.hframes = int(meta.frames)
+	sp.pixel_size = size * 1.8 / float(meta.w)
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.shaded = false; sp.no_depth_test = true
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	sp.modulate = Color(1.3, 1.3, 1.3)
+	sp.position = pos + Vector3(0, 0.8, 0)
+	(broot if broot.visible else self).add_child(sp)
+	# 24fps, 프레임당 2틱 → 띠띠띠띠
+	for i in sp.hframes:
+		sp.frame = i
+		await get_tree().create_timer(2.0 / 24.0).timeout
+	sp.queue_free()
