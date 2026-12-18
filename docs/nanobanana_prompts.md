@@ -54,3 +54,19 @@ High-quality 2D illustration for a wuxia visual novel / tactics RPG dialogue por
 Jin Muhyeok, 19-year-old male swordsman, last surviving disciple of the fallen Cheongun Sect. Lean build, sharp determined eyes, black hair tied in a topknot with a blue ribbon. White martial robe with blue collar trim and dark blue sash, a small jade pendant at the waist. Holds a straight jian sword with a red tassel. Quiet, restrained grief and resolve.
 determined expression, firm gaze, mouth set, sword raised slightly
 ```
+
+---
+
+## 추가 캐릭터 (대개편: 연화 · 혜광 · 남궁휘 · 혈랑왕 · 촌장)
+
+공통 스타일 프롬프트를 앞에 붙여 사용하세요. 파일은 `godot/assets/portraits/{id}_{표정}.png` 로 저장하면 대화창에 자동 적용됩니다.
+
+| id | 인물 | 외형 프롬프트 |
+|---|---|---|
+| yeon | 연화 (궁수, 20세 여성) | long chestnut-brown hair with a golden ribbon, crimson hunter's jacket over cream robe, leather bracers, longbow on back, confident sharp eyes, freckles |
+| hye | 혜광 (승려, 50대) | bald Buddhist warrior monk, saffron and dark-red kasaya, prayer beads, iron-banded staff, calm but stern face, thick eyebrows |
+| traitor | 남궁휘 (무림맹 장로, 배신자) | grey topknot with silver hairpin, neat grey beard, pale-blue scholar robe, folding iron fan, polite smile hiding cold eyes, red wolf tattoo on inner wrist |
+| king | 혈랑왕 위천랑 (최종 보스) | huge muscular warlord, wild black mane, bearded, gold-trimmed black armor, blood-red fur cape, curved great saber, burning red eyes |
+| elder | 하류촌 촌장 | white hair in a bun, long white beard, faded green robe, wooden walking staff, kind wrinkled face |
+
+표정 파일 (각 인물): `{id}_smile.png`, `{id}_angry.png`, `{id}_determined.png`, `{id}_sad.png`, `{id}_hurt.png` (+ 악역은 `_smirk`, `_laugh`)

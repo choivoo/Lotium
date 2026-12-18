@@ -3,7 +3,9 @@ extends Node3D
 
 const N := 8
 const D4 := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-const FRAME := 64
+const FW := 48
+const FH := 56
+const ROWS := {"idle": [0, 24, true], "walk": [1, 12, true], "attack": [2, 12, false], "hurt": [3, 6, false]}
 const FONT_PATH := "res://assets/fonts/Galmuri11.ttf"
 const FONT_BOLD_PATH := "res://assets/fonts/Galmuri11-Bold.ttf"
 
@@ -44,8 +46,12 @@ class Unit:
 	var node: Sprite3D
 	var tex: Texture2D
 	var portrait: AtlasTexture
+	var boost := 1.0
 
 var heroes: Array = []
+var party: Array = []      # 합류한 영웅 전체
+var broot: Node3D
+var in_world := false
 var foes: Array = []
 var rocks: Array = []
 var rock_nodes: Array = []
@@ -79,6 +85,7 @@ var w_confirm: Button
 var w_dialog: PanelContainer
 var w_toast: Label
 var w_bar: HBoxContainer
+var w_world_bar: HBoxContainer
 var anim_t := 0.0
 
 # ================= 시작 =================
@@ -90,28 +97,40 @@ func _ready() -> void:
 	_build_ui()
 	_new_game()
 
+func _join(id: String) -> void:
+	for u in party:
+		if u.id == id: return
+	var h: Dictionary = GameData.HEROES[id]
+	var u := Unit.new()
+	u.id = h.id; u.name = h.name; u.title = h.title; u.hero = true
+	u.hp = h.hp; u.mhp = h.hp; u.qi = h.qi; u.mqi = h.mqi; u.mv = h.mv
+	u.max_mom = h.get("max_mom", 0); u.skills = h.skills
+	_make_sprite(u)
+	u.node.visible = false
+	party.append(u); heroes = party
+	_world_party_sprites()
+
 func _new_game() -> void:
-	heroes.clear()
-	for h in GameData.HEROES:
-		var u := Unit.new()
-		u.id = h.id; u.name = h.name; u.title = h.title; u.hero = true
-		u.hp = h.hp; u.mhp = h.hp; u.qi = h.qi; u.mqi = h.mqi; u.mv = h.mv
-		u.max_mom = h.get("max_mom", 0); u.skills = h.skills
-		_make_sprite(u)
-		heroes.append(u)
+	for u in party: u.node.queue_free()
+	party.clear(); heroes.clear()
+	for id in GameData.START_PARTY: _join(id)
 	stage = 0
+	_world_reset()
 	_title_screen()
 
 # ================= 3D 월드 =================
 func _build_world() -> void:
+	broot = Node3D.new()
+	add_child(broot)
 	var scene: PackedScene = load("res://assets/env/battlefield.glb")
-	add_child(scene.instantiate())
+	broot.add_child(scene.instantiate())
 	cam = Camera3D.new()
 	cam.fov = 34.0
 	add_child(cam)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-52, -30, 0)
+	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
 	env = WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -129,9 +148,10 @@ func _build_world() -> void:
 			mat.albedo_color = Color(1, 1, 1, 0.06)
 			m.material_override = mat
 			m.position = Vector3(x + 0.5, 0.012, y + 0.5)
-			add_child(m)
+			broot.add_child(m)
 			tiles[Vector2i(x, y)] = m
 	_place_camera()
+	_build_overworld()
 
 func _set_mood(night: bool) -> void:
 	var e := env.environment
@@ -141,13 +161,13 @@ func _set_mood(night: bool) -> void:
 		sm.sky_top_color = Color("1a1d3a"); sm.sky_horizon_color = Color("4a3d62")
 		sm.ground_horizon_color = Color("3a3150"); sm.ground_bottom_color = Color("15142a")
 		sun.light_color = Color("9fb2ff"); sun.light_energy = 0.55
-		e.ambient_light_color = Color("5a5a8a"); e.ambient_light_energy = 0.7
+		e.ambient_light_color = Color("5a5a8a"); e.ambient_light_energy = 0.45
 		e.fog_light_color = Color("3a3458")
 	else:
 		sm.sky_top_color = Color("4f8f92"); sm.sky_horizon_color = Color("bcd9cf")
 		sm.ground_horizon_color = Color("a9c9bf"); sm.ground_bottom_color = Color("6f9a90")
 		sun.light_color = Color("fff1d8"); sun.light_energy = 1.1
-		e.ambient_light_color = Color("bcd6cf"); e.ambient_light_energy = 0.6
+		e.ambient_light_color = Color("a8bcc8"); e.ambient_light_energy = 0.32
 		e.fog_light_color = Color("c4ddd4")
 	sky.sky_material = sm
 	e.background_mode = Environment.BG_SKY
@@ -155,8 +175,8 @@ func _set_mood(night: bool) -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.fog_enabled = true
 	e.fog_density = 0.0035
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.05
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 0.95
 
 func _place_camera() -> void:
 	var center := Vector3(4.3, 0.6, 4.3)
@@ -167,19 +187,17 @@ func _place_camera() -> void:
 	cam.position = center + off
 	cam.look_at(center, Vector3.UP)
 
-func _make_sprite(u: Unit) -> void:
-	u.tex = load("res://assets/sprites/%s.png" % u.id)
+func _sprite(id: String, big := false) -> Sprite3D:
 	var s := Sprite3D.new()
-	s.texture = u.tex
-	s.hframes = 4
-	s.pixel_size = 0.024 if not u.big else 0.03
+	s.texture = load("res://assets/chars/%s.png" % id)
+	s.hframes = 24; s.vframes = 4
+	s.pixel_size = 0.034 if not big else 0.04
 	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	s.shaded = false
-	s.offset = Vector2(0, FRAME / 2 - 1)
-	s.flip_h = not u.hero
-	# 그림자
+	s.offset = Vector2(0, FH / 2 - 2)
+	s.set_meta("anim", "idle"); s.set_meta("t0", -randf() * 2.0)
 	var sh := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.32; cm.bottom_radius = 0.32; cm.height = 0.01
@@ -191,11 +209,31 @@ func _make_sprite(u: Unit) -> void:
 	sh.material_override = smat
 	sh.position.y = 0.015
 	s.add_child(sh)
+	return s
+
+## 24fps 애니메이션: idle/walk 반복, attack/hurt 1회 후 idle
+func set_anim(s: Sprite3D, a: String) -> void:
+	if s == null: return
+	if s.get_meta("anim") == a and ROWS[a][2]: return
+	s.set_meta("anim", a); s.set_meta("t0", anim_t)
+
+func _anim_step(s: Sprite3D) -> void:
+	var a: String = s.get_meta("anim")
+	var r: Array = ROWS[a]
+	var f := int((anim_t - float(s.get_meta("t0"))) * 24.0)
+	if not r[2] and f >= r[1]:
+		s.set_meta("anim", "idle"); s.set_meta("t0", anim_t); a = "idle"; r = ROWS[a]; f = 0
+	s.frame = r[0] * 24 + posmod(f, r[1])
+
+func _make_sprite(u: Unit) -> void:
+	var s := _sprite(u.id, u.big)
+	s.flip_h = not u.hero
 	u.node = s
-	add_child(s)
+	u.tex = s.texture
+	broot.add_child(s)
 	var at := AtlasTexture.new()
 	at.atlas = u.tex
-	at.region = Rect2(12, 0, 32, 32)
+	at.region = Rect2(12, 4, 24, 24)
 	u.portrait = at
 
 func tile_world(p: Vector2i) -> Vector3:
@@ -255,33 +293,33 @@ func wait(s: float) -> void:
 
 func move_unit(u: Unit, p: Vector2i) -> void:
 	u.pos = p
+	set_anim(u.node, "walk")
 	var tw := create_tween()
-	tw.tween_property(u.node, "position", tile_world(p), 0.22).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(u.node, "position", tile_world(p), 0.28).set_trans(Tween.TRANS_SINE)
 	await tw.finished
+	set_anim(u.node, "idle")
 
 func lunge(u: Unit, target: Vector2i) -> void:
-	u.node.frame = 2
+	set_anim(u.node, "attack")
 	var base := tile_world(u.pos)
 	var dir := (tile_world(target) - base).normalized() * 0.35
 	var tw := create_tween()
 	tw.tween_property(u.node, "position", base + dir, 0.08)
 	tw.tween_property(u.node, "position", base, 0.14)
-	tw.tween_callback(func(): u.node.frame = 0)
 
 func hurt(src, t: Unit, amt: float) -> void:
 	if t.hp <= 0: return
-	var a: float = src.atk if src is Unit else 1.0
+	var a: float = src.atk * src.boost if src is Unit else 1.0
 	var d := roundi(amt * a)
 	if t.guard: d = roundi(d / 2.0)
 	t.hp = maxi(0, t.hp - d)
 	logs.append("%d턴 · %s → %s : %d 피해" % [turn, src.name if src is Unit else "출혈", t.name, d])
 	shake = minf(0.25, 0.05 + d / 200.0)
 	pop(t, str(d), Color("ff9a8a") if t.hero else Color.WHITE)
-	t.node.frame = 3
+	set_anim(t.node, "hurt")
 	t.node.modulate = Color(3, 3, 3)
 	var tw := create_tween()
 	tw.tween_property(t.node, "modulate", Color.WHITE, 0.25)
-	tw.tween_callback(func(): if t.hp > 0: t.node.frame = 0)
 	if t.hp == 0:
 		pop(t, "쓰러짐", Color("ffd76a"))
 		t.plan = {}
@@ -290,7 +328,7 @@ func hurt(src, t: Unit, amt: float) -> void:
 		tw2.tween_callback(func(): t.node.visible = false)
 	if t.boss and not t.p2 and t.hp > 0 and t.hp < t.mhp / 2:
 		t.p2 = true; t.dmg += 5
-		toast("혈수귀: \"혈랑마공 제2성!\" — 매 턴 강공을 펼친다")
+		toast("%s: \"혈랑마공 제2성!\" — 매 턴 강공을 펼친다" % t.name)
 
 func stun_foe(e: Unit, why: String) -> void:
 	e.stun = 1; e.plan = {}
@@ -375,6 +413,7 @@ func foe_phase() -> void:
 func targets(u: Unit, key: String) -> Array:
 	var s: Dictionary = GameData.SKILLS[key]
 	var out := []
+	if u == null: return []
 	if s.k == "self": return [u.pos]
 	for x in N:
 		for y in N:
@@ -452,6 +491,34 @@ func do_skill(u: Unit, key: String, t: Vector2i) -> void:
 					pop(o, "충돌!", Color("ffd76a")); hurt(u, o, 8)
 					var b := unit_at(np)
 					if b and not b.hero: hurt(u, b, 8)
+		"arrow":
+			hurt(u, o, 13)
+		"snipe":
+			hurt(u, o, 26)
+			if o.hp > 0 and not o.plan.is_empty() and o.plan.heavy:
+				o.plan = {}; pop(o, "강공 저지!", Color("ffd76a"))
+		"volley":
+			for e in foes.duplicate():
+				if e.hp > 0 and absi(e.pos.x - t.x) <= 1 and absi(e.pos.y - t.y) <= 1: hurt(u, e, 10)
+		"hawk":
+			u.qi = mini(u.mqi, u.qi + s.gain); u.boost = 1.5
+			pop(u, "응안", Color("8fd8ff")); await wait(0.3); return
+		"staff":
+			hurt(u, o, 12)
+			if o.hp > 0:
+				var np2 := o.pos + (o.pos - u.pos)
+				if is_free(np2): await move_unit(o, np2)
+		"mantra":
+			hurt(u, o, 8)
+			if o.hp > 0: stun_foe(o, "항마!")
+		"mercy":
+			for h in heroes:
+				if h.hp > 0 and dist(h.pos, u.pos) <= 2:
+					h.hp = mini(h.mhp, h.hp + 25); pop(h, "+25", Color("7dff9a"))
+		"bell":
+			for h in heroes:
+				if h.hp > 0 and dist(h.pos, u.pos) <= 2: h.guard = true
+			pop(u, "금종조", Color("8fd8ff"))
 		"roar":
 			u.guard = true
 			pop(u, "사자후", Color("ffd76a")); shake = 0.2
@@ -459,6 +526,7 @@ func do_skill(u: Unit, key: String, t: Vector2i) -> void:
 				if e.hp > 0 and dist(e.pos, u.pos) <= 4: e.taunt = u
 			plan_all()
 			toast("적들이 백진에게 시선을 돌렸다")
+	u.boost = 1.0
 	await wait(0.3)
 
 # ================= 턴 흐름 =================
@@ -542,9 +610,10 @@ func load_stage(i: int) -> void:
 	for r in rock_nodes: r.queue_free()
 	rock_nodes.clear()
 	for r in rocks: _spawn_rock(r)
+	var spots := [Vector2i(1, 3), Vector2i(1, 5), Vector2i(0, 4), Vector2i(1, 1), Vector2i(0, 6), Vector2i(0, 2)]
 	for j in heroes.size():
 		var h: Unit = heroes[j]
-		h.pos = st.heroes[j]; h.node.position = tile_world(h.pos); h.mom = 0; h.bleed = 0
+		h.pos = spots[j]; h.node.position = tile_world(h.pos); h.mom = 0; h.bleed = 0; h.boost = 1.0
 		h.node.visible = true; h.node.modulate = Color.WHITE
 	for e in foes: e.node.queue_free()
 	foes.clear()
@@ -557,6 +626,7 @@ func load_stage(i: int) -> void:
 		e.pos = Vector2i(f[1], f[2])
 		_make_sprite(e)
 		e.node.position = tile_world(e.pos)
+		e.node.visible = true
 		foes.append(e)
 	_set_mood(st.night)
 	plan_all()
@@ -577,19 +647,32 @@ func _spawn_rock(p: Vector2i) -> void:
 	rock_nodes.append(m)
 
 func _victory() -> void:
+	var st: Dictionary = GameData.STAGES[stage]
 	if stage == GameData.STAGES.size() - 1:
-		show_dialog(GameData.ENDING, [["다시 하기", _new_game]])
+		show_dialog(GameData.ENDING, [["처음부터 다시", _new_game]])
 		return
 	for h in heroes:
 		if h.hp <= 0: h.hp = 1
 		h.hp = mini(h.mhp, h.hp + roundi(h.mhp * 0.4)); h.qi = mini(h.mqi, h.qi + 30)
-	var picks := GameData.UPGRADES.duplicate()
+	var picks := GameData.UPGRADES.filter(func(up): return (up.f != "yeon" or _has("yeon")) and (up.f != "hye" or _has("hye")))
 	picks.shuffle()
 	picks = picks.slice(0, 3)
 	var choices := []
 	for up in picks:
-		choices.append([up.n + "\n" + up.d, func(): _apply_up(up.f); stage += 1; _stage_intro()])
-	show_dialog([["narr", "", "승리 — 깨달음을 얻다. 모두 체력 40%·내력 30 회복. 하나를 택하라."]], choices)
+		choices.append([up.n + "\n" + up.d, func(): _apply_up(up.f); stage += 1; _go_world()])
+	var lines: Array = st.get("after", []).duplicate()
+	lines.append(["narr", "", "승리 — 깨달음을 얻다. 모두 체력 40%·내력 30 회복. 하나를 택하라."])
+	show_dialog(lines, choices)
+
+func _has(id: String) -> bool:
+	for u in party:
+		if u.id == id: return true
+	return false
+
+func _unit(id: String) -> Unit:
+	for u in party:
+		if u.id == id: return u
+	return null
 
 func _apply_up(f: String) -> void:
 	var j: Unit = heroes[0]; var y: Unit = heroes[1]; var b: Unit = heroes[2]
@@ -601,20 +684,40 @@ func _apply_up(f: String) -> void:
 		"mom": j.max_mom += 2
 		"heal": for h in heroes: h.hp = h.mhp; h.qi = h.mqi
 		"baek": b.atk += 0.4; b.mhp += 30; b.hp += 30
+		"yeon": _unit("yeon").atk += 0.3
+		"hye": var hh := _unit("hye"); hh.mhp += 40; hh.hp += 40; hh.mqi += 20
 
 func _title_screen() -> void:
 	_set_mood(false)
-	show_dialog([["narr", "", "재기(再起)\n망한 문파 청운문을 다시 일으키고, 원수 혈랑문에게 복수하라.\n\n· 제자를 눌러 푸른 칸으로 이동 → 기술 선택 → 노란 칸의 대상 선택\n· 붉은 칸은 적의 다음 공격 예고. 피하거나, 막거나, 먼저 끊어라.\n· 터치: 대상을 한 번 눌러 확인, 한 번 더 눌러 결정"]], [["시작", _stage_intro]])
+	broot.visible = false; wroot.visible = true; wcam.current = true
+	w_pos = Vector3(30, 0, -20); w_pos.y = w_height(30, -20)
+	var c := w_pos + Vector3(0, 2, 0)
+	wcam.position = c + Vector3(30, 26, 30); wcam.look_at(c, Vector3.UP)
+	show_dialog([["narr", "", "재기(再起)\n망한 문파 청운문을 다시 일으키고, 원수 혈랑문에게 복수하라.\n\n· 제자를 눌러 푸른 칸으로 이동 → 기술 선택 → 노란 칸의 대상 선택\n· 붉은 칸은 적의 다음 공격 예고. 피하거나, 막거나, 먼저 끊어라.\n· 터치: 대상을 한 번 눌러 확인, 한 번 더 눌러 결정\n· 대륙: 땅을 눌러 이동, 금빛 기둥이 다음 목적지"]], [["시작", _go_world]])
 
 func _stage_intro() -> void:
 	var st: Dictionary = GameData.STAGES[stage]
 	_set_mood(st.night)
 	var lines: Array = [["narr", "", st.sub + "\n" + st.title]] + st.talk
-	show_dialog(lines, [["전투 개시", func(): load_stage(stage)]])
+	if st.has("join") and not _has(st.join):
+		_join(st.join)
+		lines.append(["narr", "", "%s 합류!" % GameData.HEROES[st.join].name])
+	show_dialog(lines, [["전투 개시", func(): _enter_battle()]])
+
+func _enter_battle() -> void:
+	in_world = false
+	wroot.visible = false; broot.visible = true
+	cam.current = true
+	for h in party: h.node.visible = true
+	sun.rotation_degrees = Vector3(-52, -30, 0)
+	_set_mood(GameData.STAGES[stage].night)
+	load_stage(stage)
 
 # ================= 입력 =================
 var pending_tap = null
 func _unhandled_input(ev: InputEvent) -> void:
+	if in_world:
+		_world_input(ev); return
 	if ev is InputEventMouseMotion:
 		var p = pick(ev.position)
 		if p != hover:
@@ -665,10 +768,11 @@ func _choose_skill(k: String) -> void:
 # ================= 매 프레임 =================
 func _process(dt: float) -> void:
 	anim_t += dt
-	# 대기 애니메이션 (0/1 프레임 교대)
-	var idle := int(anim_t * 2.0) % 2
 	for u in heroes + foes:
-		if u.node and u.node.frame <= 1: u.node.frame = idle
+		if u.node and u.node.visible: _anim_step(u.node)
+	_layout()
+	if in_world:
+		_world_process(dt); return
 	# 하이라이트
 	var mv := []
 	if sel and mode == "" and not busy and not sel.moved and not sel.acted: mv = reach(sel, sel.mv)
@@ -698,11 +802,17 @@ func _process(dt: float) -> void:
 		if shake == 0.0: _place_camera()
 	for pp in popups: pp.life -= dt * 0.9; pp.pos.y += dt * 0.6
 	popups = popups.filter(func(pp): return pp.life > 0)
+
+func _layout() -> void:
+	for w in [w_order, w_party, w_bar, w_info.get_parent()]: w.visible = not in_world
+	if in_world: w_menu.visible = false; w_confirm.visible = false
+	w_world_bar.visible = in_world and not w_dialog.visible
 	var vs := get_viewport().get_visible_rect().size
 	w_party.position = Vector2(vs.x - 252, 10)
 	var ip: Control = w_info.get_parent()
 	ip.position = Vector2(12, vs.y - 64 - ip.size.y)
 	w_bar.position = Vector2(12, vs.y - 54)
+	w_world_bar.position = Vector2(12, vs.y - 54)
 	w_confirm.position = Vector2(vs.x - 180, vs.y - 66)
 	w_toast.position = Vector2(vs.x / 2 - 300, 86)
 	if w_menu.visible: _place_menu()
@@ -808,6 +918,16 @@ func _build_ui() -> void:
 	w_toast.add_theme_constant_override("outline_size", 6)
 	w_toast.add_theme_font_size_override("font_size", 18)
 	root.add_child(w_toast)
+
+	w_world_bar = HBoxContainer.new()
+	w_world_bar.add_theme_constant_override("separation", 6)
+	root.add_child(w_world_bar)
+	for b in [["◀ 시점", func(): w_yaw -= 45.0], ["시점 ▶", func(): w_yaw += 45.0], ["목적지로", _auto_go], ["파티", _party_info], ["도움말", _help]]:
+		var bt := Button.new()
+		bt.text = b[0]
+		bt.custom_minimum_size = Vector2(64, 44)
+		bt.pressed.connect(b[1])
+		w_world_bar.add_child(bt)
 
 	w_dialog = PanelContainer.new()
 	w_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -945,6 +1065,8 @@ func _intent(e: Unit) -> String:
 	return "[color=#ff8a78]%s %d[/color] → %s%s" % ["강공" if e.plan.heavy else "공격", e.plan.dmg, e.plan.tg.name, (" · 범위 %d칸" % e.plan.tiles.size()) if e.plan.tiles.size() > 1 else ""]
 
 func _draw_overlay() -> void:
+	if in_world:
+		_draw_world_overlay(); return
 	if foes.is_empty(): return
 	# 위험 칸 피해 수치
 	var danger := {}
@@ -1060,8 +1182,8 @@ func _portrait_for(who: String, expr: String) -> Texture2D:
 	for path in ["res://assets/portraits/%s_%s.png" % [who, expr], "res://assets/portraits/%s.png" % who]:
 		if ResourceLoader.exists(path): return load(path)
 	var at := AtlasTexture.new()
-	at.atlas = load("res://assets/sprites/%s.png" % who)
-	at.region = Rect2(0, 0, FRAME, FRAME)
+	at.atlas = load("res://assets/chars/%s.png" % who)
+	at.region = Rect2(0, 0, FW, FH)
 	return at
 
 func _help() -> void:
@@ -1072,3 +1194,273 @@ func _show_log() -> void:
 	if busy: return
 	var tail := logs.slice(maxi(0, logs.size() - 14))
 	show_dialog([["narr", "", "\n".join(tail) if tail.size() > 0 else "아직 기록이 없다."]], [["닫기", func(): refresh_ui()]])
+
+# ================= 대륙 (반 오픈월드) =================
+var wroot: Node3D
+var wcam: Camera3D
+var wdata: Dictionary = {}
+var w_hm: Array = []
+var w_size := 200.0
+var w_res := 161
+var w_yaw := 45.0
+var w_zoom := 1.0
+var w_pos := Vector3.ZERO
+var w_target = null
+var w_trail: Array = []
+var w_sprites: Array = []
+var w_markers: Dictionary = {}
+var w_hold := false
+var w_cool := 0.0
+
+func _build_overworld() -> void:
+	wroot = Node3D.new()
+	wroot.visible = false
+	add_child(wroot)
+	var wg: Node = (load("res://assets/world/world.glb") as PackedScene).instantiate()
+	wroot.add_child(wg)
+	_fix_world_mats(wg)
+	var f := FileAccess.open("res://assets/world/world.json", FileAccess.READ)
+	wdata = JSON.parse_string(f.get_as_text())
+	w_hm = wdata.heights; w_size = wdata.size; w_res = int(wdata.res)
+	wcam = Camera3D.new()
+	wcam.fov = 40.0; wcam.far = 400.0
+	wroot.add_child(wcam)
+	for k in wdata.sites:
+		var sd: Dictionary = wdata.sites[k]
+		var m := Node3D.new()
+		m.position = Vector3(sd.x, sd.y, sd.z)
+		var pil := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.6; cm.bottom_radius = 1.2; cm.height = 40.0; cm.radial_segments = 12
+		pil.mesh = cm
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_color = Color(1.0, 0.8, 0.35, 0.35)
+		pil.material_override = mat
+		pil.position.y = 20.0
+		m.add_child(pil)
+		var lb := Label3D.new()
+		lb.text = GameData.SITES[k].name
+		lb.font = font_b; lb.font_size = 64; lb.outline_size = 16
+		lb.pixel_size = 0.012
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.no_depth_test = true
+		lb.modulate = Color("f4efe0"); lb.outline_modulate = Color(0.05, 0.08, 0.1)
+		lb.position.y = 7.5
+		m.add_child(lb)
+		wroot.add_child(m)
+		w_markers[k] = {"node": m, "pillar": pil, "label": lb}
+
+func _fix_world_mats(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		if mi.name.begins_with("terrain"):
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 1.0
+			mi.material_override = m
+		elif mi.name.begins_with("water"):
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.16, 0.42, 0.52, 0.78)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.metallic = 0.3; m.roughness = 0.08
+			mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif mi.name.begins_with("clouds"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children(): _fix_world_mats(c)
+
+func w_height(x: float, z: float) -> float:
+	var step := w_size / (w_res - 1)
+	var fi := clampf((x + w_size / 2) / step, 0, w_res - 1.001)
+	var fj := clampf((z + w_size / 2) / step, 0, w_res - 1.001)
+	var i := int(fi); var j := int(fj)
+	var tx := fi - i; var tz := fj - j
+	var a: float = lerpf(w_hm[j][i], w_hm[j][i + 1], tx)
+	var b: float = lerpf(w_hm[j + 1][i], w_hm[j + 1][i + 1], tx)
+	return maxf(lerpf(a, b, tz), -0.3)
+
+func _world_reset() -> void:
+	var sd: Dictionary = wdata.sites.cheongun
+	w_pos = Vector3(sd.x - 4, 0, sd.z + 14)
+	w_pos.y = w_height(w_pos.x, w_pos.z)
+	w_trail.clear()
+
+func _world_party_sprites() -> void:
+	if wroot == null: return
+	for s in w_sprites: s.queue_free()
+	w_sprites.clear()
+	for u in party:
+		var s := _sprite(u.id)
+		s.pixel_size = 0.05
+		wroot.add_child(s)
+		w_sprites.append(s)
+
+func _go_world() -> void:
+	in_world = true; busy = false
+	broot.visible = false; wroot.visible = true
+	for u in party: u.node.visible = false
+	for e in foes: e.node.visible = false
+	wcam.current = true
+	_set_mood(false)
+	var e := env.environment
+	e.ambient_light_energy = 0.3; e.ambient_light_color = Color("a8b8d0")
+	sun.light_energy = 1.0; sun.rotation_degrees = Vector3(-48, -35, 0)
+	e.fog_density = 0.0025; e.fog_light_color = Color("b8cfe0")
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES; e.tonemap_exposure = 0.9
+	w_target = null; w_cool = 1.0
+	if stage >= GameData.STAGES.size(): return
+	var st: Dictionary = GameData.STAGES[stage]
+	for k in w_markers:
+		var mk: Dictionary = w_markers[k]
+		var idx := -1
+		for i in GameData.STAGES.size():
+			if GameData.STAGES[i].site == k: idx = i
+		var cur := idx == stage
+		mk.pillar.visible = cur
+		mk.label.modulate = Color("ffe08a") if cur else (Color("9aa8a0") if idx < stage else Color("f4efe0"))
+	toast("%s — 목표: %s" % [st.sub, st.goal])
+
+func _world_pick(sp: Vector2):
+	var o := wcam.project_ray_origin(sp)
+	var d := wcam.project_ray_normal(sp)
+	var t := 0.0
+	while t < 300.0:
+		var p := o + d * t
+		if absf(p.x) > w_size / 2 or absf(p.z) > w_size / 2: break
+		if p.y <= w_height(p.x, p.z):
+			return p
+		t += 0.5
+	return null
+
+func _world_input(ev: InputEvent) -> void:
+	if w_dialog.visible: return
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_LEFT:
+			w_hold = ev.pressed
+			if ev.pressed:
+				var p = _world_pick(ev.position)
+				if p != null: w_target = p
+		elif ev.pressed and ev.button_index == MOUSE_BUTTON_WHEEL_UP: w_zoom = clampf(w_zoom - 0.1, 0.5, 2.0)
+		elif ev.pressed and ev.button_index == MOUSE_BUTTON_WHEEL_DOWN: w_zoom = clampf(w_zoom + 0.1, 0.5, 2.0)
+	elif ev is InputEventMouseMotion and w_hold:
+		var p = _world_pick(ev.position)
+		if p != null: w_target = p
+	elif ev is InputEventMagnifyGesture:
+		w_zoom = clampf(w_zoom / ev.factor, 0.5, 2.0)
+	elif ev is InputEventKey and ev.pressed:
+		if ev.keycode == KEY_Q: w_yaw -= 45.0
+		elif ev.keycode == KEY_E: w_yaw += 45.0
+
+func _world_process(dt: float) -> void:
+	var yaw := deg_to_rad(w_yaw)
+	# 키보드 이동 (카메라 기준)
+	var kv := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
+	if Input.is_physical_key_pressed(KEY_A): kv.x -= 1
+	if Input.is_physical_key_pressed(KEY_D): kv.x += 1
+	if Input.is_physical_key_pressed(KEY_W): kv.y -= 1
+	if Input.is_physical_key_pressed(KEY_S): kv.y += 1
+	var mv := Vector3.ZERO
+	if kv.length() > 0.1 and not w_dialog.visible:
+		kv = kv.normalized()
+		var fwd := Vector3(-sin(yaw), 0, -cos(yaw)); var rgt := Vector3(cos(yaw), 0, -sin(yaw))
+		mv = (rgt * kv.x - fwd * kv.y)
+		w_target = null
+	elif w_target != null and not w_dialog.visible:
+		var d: Vector3 = w_target - w_pos; d.y = 0
+		if d.length() < 0.3: w_target = null
+		else: mv = d.normalized()
+	var moving := mv.length() > 0.01
+	if moving:
+		var np := w_pos + mv * 9.0 * dt
+		np.x = clampf(np.x, -95, 95); np.z = clampf(np.z, -95, 95)
+		var nh := w_height(np.x, np.z)
+		if false:
+			w_target = null; moving = false   # 너무 가파른 절벽/설봉
+		else:
+			np.y = nh; w_pos = np
+			if w_trail.is_empty() or w_trail[0].distance_to(w_pos) > 0.25: w_trail.push_front(w_pos)
+			if w_trail.size() > 80: w_trail.pop_back()
+	# 동료 따라오기
+	for i in w_sprites.size():
+		var s: Sprite3D = w_sprites[i]
+		var idx := i * 5
+		var p: Vector3 = w_pos if i == 0 or w_trail.size() <= idx else w_trail[idx]
+		if i > 0 and w_trail.size() <= idx: p = w_pos + Vector3(0.6 * i, 0, 0.6 * i)
+		if s.position.distance_to(p) > 0.02:
+			var dx := (wcam.global_transform.basis.inverse() * (p - s.position)).x
+			if absf(dx) > 0.01: s.flip_h = dx < 0
+		s.position = p
+		set_anim(s, "walk" if moving else "idle")
+		_anim_step(s)
+	# 카메라
+	var pitch := deg_to_rad(42.0)
+	var dist := 20.0 * w_zoom
+	var center := w_pos + Vector3(0, 1.0, 0)
+	var want := center + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+	wcam.position = wcam.position.lerp(want, minf(1.0, dt * 6.0)) if wcam.position != Vector3.ZERO else want
+	wcam.look_at(center, Vector3.UP)
+	# 목적지 도착
+	w_cool = maxf(0.0, w_cool - dt)
+	if w_cool == 0.0 and not w_dialog.visible and stage < GameData.STAGES.size():
+		var st: Dictionary = GameData.STAGES[stage]
+		var sd: Dictionary = wdata.sites[st.site]
+		if Vector2(w_pos.x - sd.x, w_pos.z - sd.z).length() < float(sd.r) * 0.6:
+			w_target = null
+			_stage_intro()
+		else:
+			for k in wdata.sites:
+				var o: Dictionary = wdata.sites[k]
+				if k != st.site and Vector2(w_pos.x - o.x, w_pos.z - o.z).length() < float(o.r) * 0.5:
+					var idx := -1
+					for i in GameData.STAGES.size():
+						if GameData.STAGES[i].site == k: idx = i
+					toast(GameData.SITES[k].name + " — " + (GameData.SITES[k].done if idx < stage else "아직 갈 때가 아니다. 금빛 기둥을 따라가라."))
+					w_cool = 4.0
+
+func _draw_world_overlay() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	# 목표
+	if stage < GameData.STAGES.size():
+		var st: Dictionary = GameData.STAGES[stage]
+		var txt := "%s · %s" % [st.sub, st.title]
+		overlay.draw_rect(Rect2(12, 12, 360, 58), Color(0.04, 0.09, 0.1, 0.85))
+		overlay.draw_rect(Rect2(12, 12, 360, 2), Color("d9c58a"))
+		overlay.draw_string(font_b, Vector2(22, 36), txt, HORIZONTAL_ALIGNMENT_LEFT, 340, 17, Color("f4e6b0"))
+		overlay.draw_string(font, Vector2(22, 58), "목표: " + st.goal, HORIZONTAL_ALIGNMENT_LEFT, 340, 14, Color("cfe0d8"))
+	# 미니맵
+	var ms := 170.0
+	var mo := Vector2(vs.x - ms - 14, 14)
+	overlay.draw_rect(Rect2(mo - Vector2(3, 3), Vector2(ms + 6, ms + 6)), Color(0.04, 0.09, 0.1, 0.85))
+	overlay.draw_rect(Rect2(mo, Vector2(ms, ms)), Color("3a5a44"))
+	var n := 24
+	var cell := ms / n
+	for j in n:
+		for i in n:
+			var x := -w_size / 2 + (i + 0.5) * w_size / n
+			var z := -w_size / 2 + (j + 0.5) * w_size / n
+			var h := w_height(x, z)
+			var c := Color("2f6a86") if h < 0.0 else (Color("cdbf94") if h < 0.8 else (Color("5f8a48") if h < 10 else (Color("7a7668") if h < 22 else Color("e8eef0"))))
+			overlay.draw_rect(Rect2(mo + Vector2(i, j) * cell, Vector2(cell + 0.5, cell + 0.5)), c)
+	for k in wdata.sites:
+		var o: Dictionary = wdata.sites[k]
+		var mp := mo + Vector2((o.x + w_size / 2) / w_size, (o.z + w_size / 2) / w_size) * ms
+		var cur: bool = stage < GameData.STAGES.size() and GameData.STAGES[stage].site == k
+		overlay.draw_circle(mp, 5.0 if cur else 3.5, Color("ffd04a") if cur else Color("e8e0c8"))
+	var pp := mo + Vector2((w_pos.x + w_size / 2) / w_size, (w_pos.z + w_size / 2) / w_size) * ms
+	overlay.draw_circle(pp, 4.0, Color("ff5a4a"))
+	overlay.draw_arc(pp, 6.0 + sin(anim_t * 5) * 1.5, 0, TAU, 16, Color.WHITE, 1.0)
+
+func _auto_go() -> void:
+	if stage >= GameData.STAGES.size(): return
+	var sd: Dictionary = wdata.sites[GameData.STAGES[stage].site]
+	w_target = Vector3(sd.x, sd.y, sd.z)
+
+func _party_info() -> void:
+	var t := ""
+	for u in party:
+		t += "%s — %s   체력 %d/%d · 내력 %d/%d\n" % [u.name, u.title, u.hp, u.mhp, u.qi, u.mqi]
+	show_dialog([["narr", "", t]], [["닫기", func(): busy = false]])
