@@ -14,7 +14,7 @@ body{font-family:"Noto Sans KR",sans-serif;color:#dfe9e2}
 #stage{position:absolute;left:50%;top:50%;width:960px;height:540px;transform-origin:center;}
 #cv{position:absolute;inset:0;width:960px;height:540px;image-rendering:pixelated}
 .panel{position:absolute;background:rgba(13,34,36,.88);border:1px solid #5f8b84}
-#hdr{left:18px;top:14px;pointer-events:none}
+#hdr{position:absolute;left:18px;top:12px;pointer-events:none;text-shadow:0 1px 3px #000}
 #hdr .sub{font-size:11px;letter-spacing:.1em;color:#a9c4bb}
 #hdr .ttl{font-family:"Noto Serif KR",serif;font-weight:900;font-size:28px;color:#f4efe0;text-shadow:2px 2px 0 #0b2224;display:flex;align-items:baseline;gap:14px}
 #hdr .ttl span{font-family:"Noto Sans KR";font-weight:400;font-size:12px;color:#bcd2c9;border-left:1px solid #6e958d;padding-left:12px}
@@ -70,7 +70,7 @@ body{font-family:"Noto Sans KR",sans-serif;color:#dfe9e2}
 // ================= 기본 =================
 const $=id=>document.getElementById(id);
 const cv=$('cv'), g=cv.getContext('2d'); g.imageSmoothingEnabled=false; g.scale(2,2);
-const W=480,H=270, N=8, TW=40, TH=20, OX=232, OY=54;
+const W=480,H=270, N=8; let TW=40, TH=20, OX=232, OY=54;
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
@@ -183,13 +183,13 @@ const EN={
  boss:{name:'혈수귀',hp:260,dmg:16,heavy:32,shape:'cross',mv:3,big:1,boss:1,ch:{hair:'#e6e6e6',skin:'#e0c8b0',robe:'#5a0e12',inner:'#1a0406',trim:'#d4a64a',sash:'#d4a64a',pants:'#2a0508',boots:'#111111',band:'#d4a64a',mask:'#b02020',bulk:2,long:2,w:'sword'}},
 };
 const STAGES=[
- {sub:'청운문 재건 · 제1장',title:'폐허가 된 산문',night:0,
+ {sub:'청운문 재건 · 제1장',title:'폐허가 된 산문',night:0,art:{src:'img/bg_day.webp',sh:48,ox:264,oy:73,tw:34,th:17},
   text:'십 년 전, 혈랑문의 습격으로 청운문은 하룻밤 사이에 무너졌다.<br>살아남은 세 제자 진무혁, 소예린, 백진이 폐허가 된 산문으로 돌아왔다.<br>그러나 산문은 이미 흑풍채 산적들의 소굴이 되어 있었다.',
   heroes:[[2,4],[1,5],[2,2]], rocks:[[4,1],[3,6],[5,5]], foes:[['blade',6,2],['blade',6,5],['archer',7,3]]},
- {sub:'청운문 재건 · 제2장',title:'흑풍채 부두목, 철곰',night:0,
+ {sub:'청운문 재건 · 제2장',title:'흑풍채 부두목, 철곰',night:0,art:{src:'img/bg_day.webp',sh:48,ox:264,oy:73,tw:34,th:17},
   text:'졸개들이 쓰러지자 거구의 사내가 도끼를 끌며 나타났다.<br>"청운문? 그 이름 아직도 기억하는 놈이 있었나!"<br>그의 허리에 걸린 것은… 사부님의 패옥이었다.',
   heroes:[[1,3],[0,5],[1,1]], rocks:[[3,3],[4,6],[5,1],[2,6]], foes:[['blade',5,1],['bear',6,4],['archer',7,6],['archer',7,1]]},
- {sub:'청운문 재건 · 제3장',title:'혈랑의 그림자, 혈수귀',night:1,
+ {sub:'청운문 재건 · 제3장',title:'혈랑의 그림자, 혈수귀',night:1,art:{src:'img/bg_night.webp',sh:44,ox:240,oy:47,tw:36,th:18},
   text:'"흑풍채를 앞세워 산문을 감시하게 한 건 우리다."<br>붉은 늑대 가면의 사내, 혈랑문의 사자 혈수귀.<br>사부님을 베었던 바로 그 검이 달빛에 번뜩인다.',
   heroes:[[1,4],[0,6],[1,2]], rocks:[[3,1],[4,4],[3,6]], foes:[['wolf',5,1],['boss',6,4],['wolf',5,6],['archer',7,2]]},
 ];
@@ -360,7 +360,7 @@ function load(i){
   const st=STAGES[i]; S.stage=i; S.turn=1; S.rocks=st.rocks;
   S.heroes.forEach((h,j)=>{h.x=h.rx=st.heroes[j][0];h.y=h.ry=st.heroes[j][1];h.mom=h.maxMom?0:undefined;h.bleed=0;});
   S.foes=st.foes.map(([k,x,y])=>{const t=EN[k];return{...t,key:k,mhp:t.hp,x,y,rx:x,ry:y,spr:makeChar(t.ch),stun:0,bleed:0};});
-  $('sub').textContent=st.sub; $('ttl').textContent=st.title; makeBG(st.night);
+  $('sub').textContent=st.sub; $('ttl').textContent=st.title; makeBG(st.night); const a=st.art; TW=a.tw;TH=a.th;OX=a.ox;OY=a.oy; S.art=ART[a.src];
   planAll(); startTurn(); toast('적이 예고한 붉은 칸을 피하거나, 막거나, 먼저 끊어라');
 }
 function over(html,fns){ $('obox').innerHTML=html; $('ov').classList.remove('hide'); (fns||[]).forEach((f,i)=>$('b'+i).onclick=f); }
@@ -452,9 +452,9 @@ function drawBoard(t){
   const [tx,ty]=iso(0,0),[rx,ry]=iso(N,0),[bx,by]=iso(N,N),[lx,ly]=iso(0,N);
   const face=(pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([a,b2],i)=>i?g.lineTo(a,b2):g.moveTo(a,b2));g.fill();};
   const dk=STAGES[S.stage].night;
-  face([[lx,ly],[bx,by],[bx,by+14],[lx,ly+14]],dk?'#3b3a52':'#6f7d6a');
+  if(!S.art){ face([[lx,ly],[bx,by],[bx,by+14],[lx,ly+14]],dk?'#3b3a52':'#6f7d6a');
   face([[bx,by],[rx,ry],[rx,ry+14],[bx,by+14]],dk?'#2b2a40':'#4f5d4e');
-  g.fillStyle=dk?'#232238':'#3e4a3e'; for(let i=0;i<N;i++){const [a,c]=iso(i,N);g.fillRect(a+4,c+4+(i%3)*3,6,2);const [a2,c2]=iso(N,i);g.fillRect(a2-12,c2+6+(i%2)*3,6,2);}
+  g.fillStyle=dk?'#232238':'#3e4a3e'; for(let i=0;i<N;i++){const [a,c]=iso(i,N);g.fillRect(a+4,c+4+(i%3)*3,6,2);const [a2,c2]=iso(N,i);g.fillRect(a2-12,c2+6+(i%2)*3,6,2);} }
   const mv=S.sel&&!S.mode&&!S.busy&&!S.sel.moved&&!S.sel.acted?reach(S.sel,S.sel.mv):[];
   const tg=S.mode&&S.sel?targets(S.sel,S.mode):[];
   const danger=new Map(); S.foes.forEach(e=>{if(e.hp>0&&e.plan)e.plan.tiles.forEach(p=>{const k=p.x+','+p.y;danger.set(k,(danger.get(k)||0)+e.plan.dmg);});});
@@ -462,7 +462,9 @@ function drawBoard(t){
   for(let s=0;s<2*N;s++) for(let x=0;x<N;x++){ const y=s-x; if(y<0||y>=N) continue;
     const center=Math.abs(x-3.5)<2&&Math.abs(y-3.5)<2;
     let c=(x+y)%2?(dk?'#8d8aa6':'#cfd7c4'):(dk?'#7c7896':'#bcc8b2'); if(center) c=(x+y)%2?(dk?'#8f8a9a':'#dcd3b8'):(dk?'#7f7a8c':'#cdc3a6');
-    diamond(x,y,c); const [cx,cy]=iso(x,y); g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(cx-1,cy+TH-1,2,1);
+    if(S.art){ diamond(x,y,(x+y)%2?'rgba(255,255,255,.05)':'rgba(0,0,0,.05)'); const [cx,cy]=iso(x,y);
+      g.strokeStyle=dk?'rgba(200,210,255,.22)':'rgba(255,255,240,.3)'; g.lineWidth=.5; g.beginPath(); g.moveTo(cx,cy);g.lineTo(cx+TW/2,cy+TH/2);g.lineTo(cx,cy+TH);g.lineTo(cx-TW/2,cy+TH/2);g.closePath();g.stroke(); }
+    else { diamond(x,y,c); const [cx,cy]=iso(x,y); g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(cx-1,cy+TH-1,2,1); }
     const k=x+','+y;
     if(mv.some(p=>p.x===x&&p.y===y)) diamond(x,y,'rgba(70,170,200,.55)',2);
     if(danger.has(k)){ const strong=hvE&&!hvE.hero&&hvE.plan&&hvE.plan.tiles.some(p=>p.x===x&&p.y===y);
@@ -498,7 +500,11 @@ function drawUnit(u,t){
 }
 function loop(t){
   g.save(); if(S.shake>0){g.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake);S.shake*=.86;if(S.shake<.3)S.shake=0;}
-  g.drawImage(bg,0,0);
+  if(S.art&&S.art.complete&&S.art.naturalWidth){ const a=STAGES[S.stage].art, px=(S.mx||0)*3, py=(S.my||0)*2;
+    g.drawImage(S.art,-6-px*.5,-a.sh-4-py*.5,W+12,H+8);
+    // 흐르는 안개 레이어 (깊이감)
+    for(let i=0;i<5;i++){const x=((t*.008*(i+1)+i*140)%(W+200))-150; g.fillStyle=STAGES[S.stage].night?'rgba(150,140,190,.07)':'rgba(235,245,240,.09)'; g.fillRect(x,150+i*18,160,6);g.fillRect(x+20,146+i*18,110,4);}
+  } else g.drawImage(bg,0,0);
   if(S.foes.length){ const danger=drawBoard(t);
     for(const [k,v] of danger){const [x,y]=k.split(',').map(Number); if(!unitAt(x,y)){const [cx,cy]=iso(x,y); text(v,cx,cy+13,'#ffe0d8',7,1);}}
     units().sort((a,b)=>(a.rx+a.ry)-(b.rx+b.ry)).forEach(u=>drawUnit(u,t)); }
@@ -510,6 +516,8 @@ function loop(t){
   if(S.flash>0){g.fillStyle=`rgba(255,245,220,${S.flash/30})`;g.fillRect(-10,-10,W+20,H+20);S.flash--;}
   g.restore(); requestAnimationFrame(loop);
 }
+const ART={}; STAGES.forEach(st=>{if(!ART[st.art.src]){const im=new Image();im.src=st.art.src;ART[st.art.src]=im;}});
+addEventListener('mousemove',e=>{S.mx=e.clientX/innerWidth-.5;S.my=e.clientY/innerHeight-.5;});
 makeBG(0); requestAnimationFrame(loop);
 over(`<h2>재기(再起) — 전술 전투 시험판</h2>망한 문파 청운문을 일으키고 원수 혈랑문에 복수하는 무협 RPG의 전투 시스템입니다.<br><br>
 · 제자를 골라 <b>이동</b>(푸른 칸) 후 <b>기술 1회</b>.<br>
