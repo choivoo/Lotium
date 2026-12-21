@@ -62,6 +62,7 @@ func set_god_mode(on: bool) -> void:
 	if p:
 		p.god_mode = on
 		p.stamina.infinite = on
+		p.health.invulnerable = on
 
 
 func teleport_next() -> void:
@@ -98,7 +99,7 @@ func _process(_delta: float) -> void:
 	var p: Player = _player()
 	if p:
 		lines.append("state %s  speed %.2f  vy %.2f" % [p.state_machine.current_name(), p.horizontal_speed(), p.velocity.y])
-		lines.append("stamina %.0f/%.0f%s" % [p.stamina.current, p.stamina.max_stamina, "  EXHAUSTED" if p.stamina.exhausted else ""])
+		lines.append("hp %d/%d  stamina %.0f/%.0f%s" % [p.health.hp, p.health.max_hp, p.stamina.current, p.stamina.max_stamina, "  EXHAUSTED" if p.stamina.exhausted else ""])
 		lines.append("pos %.1f %.1f %.1f" % [p.global_position.x, p.global_position.y, p.global_position.z])
 	for key: String in _watches:
 		var getter: Callable = _watches[key]

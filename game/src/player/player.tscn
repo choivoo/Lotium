@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1"]
 [ext_resource type="Resource" path="res://data/player/player_default.tres" id="2"]
@@ -13,6 +13,8 @@
 [ext_resource type="Script" path="res://src/player/states/climb_state.gd" id="11"]
 [ext_resource type="Script" path="res://src/player/states/mantle_state.gd" id="12"]
 [ext_resource type="Script" path="res://src/player/states/glide_state.gd" id="13"]
+[ext_resource type="Script" path="res://src/player/states/swim_state.gd" id="14"]
+[ext_resource type="Script" path="res://src/components/health_component.gd" id="15"]
 
 [sub_resource type="CapsuleShape3D" id="body_shape"]
 radius = 0.32
@@ -83,11 +85,17 @@ script = ExtResource("12")
 [node name="Glide" type="Node" parent="StateMachine"]
 script = ExtResource("13")
 
+[node name="Swim" type="Node" parent="StateMachine"]
+script = ExtResource("14")
+
 [node name="Noclip" type="Node" parent="StateMachine"]
 script = ExtResource("6")
 
 [node name="Stamina" type="Node" parent="."]
 script = ExtResource("7")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("15")
 
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("8")

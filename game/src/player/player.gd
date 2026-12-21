@@ -2,8 +2,9 @@ class_name Player
 extends CharacterBody3D
 ## Player body. Owns shared movement primitives; per-mode logic lives in `states/`.
 
-signal landed(fall_speed: float)
+signal landed(fall_height: float)
 signal jumped
+signal respawned
 
 @export var config: PlayerConfig
 @export var camera_rig_path: NodePath
@@ -15,9 +16,13 @@ var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
 var is_sprinting: bool = false
 var last_floor_y: float = 0.0
+var last_safe_position: Vector3 = Vector3.ZERO
+
+var _safe_timer: float = 0.0
 
 @onready var state_machine: StateMachine = $StateMachine
 @onready var stamina: StaminaComponent = $Stamina
+@onready var health: HealthComponent = $Health
 @onready var visual: Node3D = $Visual
 
 var _camera_rig: Node3D
@@ -29,6 +34,8 @@ func _ready() -> void:
 	floor_snap_length = config.floor_snap
 	if not camera_rig_path.is_empty():
 		_camera_rig = get_node(camera_rig_path) as Node3D
+	last_safe_position = global_position
+	health.died.connect(_on_died)
 	state_machine.start(self)
 
 
@@ -36,6 +43,9 @@ func _physics_process(delta: float) -> void:
 	_tick_input_timers(delta)
 	state_machine.physics_update(delta)
 	stamina.tick(delta)
+	_track_safe_position(delta)
+	if global_position.y < config.kill_plane_y:
+		respawn_to_safe(DamageInfo.create(4, DamageInfo.Kind.ENVIRONMENT))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -185,6 +195,58 @@ func try_grab_wall(push: Vector3) -> bool:
 	return true
 
 
+# --- water / damage ------------------------------------------------------------
+
+## Depth of the feet below the water surface (>0 = submerged), or -1 when not in water.
+func water_depth() -> float:
+	var surface: float = WaterVolume.surface_at(global_position)
+	return -1.0 if is_nan(surface) else surface - global_position.y
+
+
+func should_swim() -> bool:
+	return water_depth() > config.swim_enter_depth
+
+
+## Called by states on landing. Fall damage scales past the safe height; water cancels it.
+func on_landed(fall_height: float) -> void:
+	landed.emit(fall_height)
+	if water_depth() > 0.0 or fall_height <= config.fall_safe_height:
+		return
+	var dmg: int
+	if fall_height >= config.fall_lethal_height:
+		dmg = DamageInfo.LETHAL
+	else:
+		dmg = 1 + int((fall_height - config.fall_safe_height) * config.fall_damage_per_meter)
+	health.apply_damage(DamageInfo.create(dmg, DamageInfo.Kind.FALL))
+
+
+func _track_safe_position(delta: float) -> void:
+	var current: StringName = state_machine.current_name()
+	if current != &"Ground" or not is_on_floor() or get_floor_normal().y < 0.8 or water_depth() > 0.0:
+		_safe_timer = 0.0
+		return
+	_safe_timer += delta
+	if _safe_timer >= 0.5:
+		_safe_timer = 0.0
+		last_safe_position = global_position
+
+
+## Drowning / void: put the player back where they last stood safely, with a penalty.
+func respawn_to_safe(penalty: DamageInfo) -> void:
+	teleport(last_safe_position + Vector3.UP * 0.1)
+	stamina.load_data({"max": stamina.max_stamina, "current": stamina.max_stamina})
+	if penalty and not god_mode:
+		health.apply_damage(penalty)
+	respawned.emit()
+
+
+func _on_died(_info: DamageInfo) -> void:
+	# Placeholder until the game-over flow exists: revive at the last safe spot.
+	health.revive_full()
+	teleport(last_safe_position + Vector3.UP * 0.1)
+	respawned.emit()
+
+
 # --- debug / persistence -----------------------------------------------------
 
 func teleport(pos: Vector3) -> void:
@@ -195,7 +257,7 @@ func teleport(pos: Vector3) -> void:
 
 func save_data() -> Dictionary:
 	return {"pos": [global_position.x, global_position.y, global_position.z],
-		"yaw": visual.rotation.y, "stamina": stamina.save_data()}
+		"yaw": visual.rotation.y, "stamina": stamina.save_data(), "health": health.save_data()}
 
 
 func load_data(d: Dictionary) -> void:
@@ -203,3 +265,4 @@ func load_data(d: Dictionary) -> void:
 	teleport(Vector3(p[0], p[1], p[2]))
 	visual.rotation.y = float(d.get("yaw", 0.0))
 	stamina.load_data(d.get("stamina", {}))
+	health.load_data(d.get("health", {}))

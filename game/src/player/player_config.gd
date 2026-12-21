@@ -50,6 +50,23 @@ extends Resource
 @export var glide_cost_per_sec: float = 5.0
 @export var glide_accel: float = 6.0
 
+@export_group("Swim")
+@export var swim_enter_depth: float = 1.25   ## water above this (from feet) -> swim
+@export var swim_exit_depth: float = 1.05
+@export var swim_float_depth: float = 1.3    ## feet this far below the surface while floating
+@export var swim_speed: float = 2.7
+@export var swim_accel: float = 7.0
+@export var swim_decel: float = 4.0
+@export var swim_cost_per_sec: float = 3.5
+@export var swim_dash_speed: float = 6.5
+@export var swim_dash_cost: float = 14.0
+
+@export_group("Fall damage")
+@export var fall_safe_height: float = 9.0
+@export var fall_lethal_height: float = 30.0
+@export var fall_damage_per_meter: float = 0.45  ## quarter-hearts per meter past safe height
+@export var kill_plane_y: float = -60.0
+
 @export_group("Collision")
 @export var floor_max_angle_deg: float = 48.0
 @export var floor_snap: float = 0.45

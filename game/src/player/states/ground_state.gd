@@ -13,6 +13,9 @@ func enter(_previous: StringName, _msg: Dictionary) -> void:
 
 func physics_update(delta: float) -> void:
 	var cfg: PlayerConfig = player.config
+	if player.should_swim():
+		transition_to(&"Swim")
+		return
 	var input: Vector3 = player.get_move_input()
 	var tilt: float = input.length()
 

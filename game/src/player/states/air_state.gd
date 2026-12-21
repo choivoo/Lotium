@@ -35,6 +35,10 @@ func physics_update(delta: float) -> void:
 		transition_to(&"Glide")
 		return
 
+	if player.should_swim():
+		transition_to(&"Swim")
+		return
+
 	player.apply_gravity(delta)
 
 	var input: Vector3 = player.get_move_input()
@@ -48,12 +52,11 @@ func physics_update(delta: float) -> void:
 	if player.velocity.y < 3.0 and player.try_grab_wall(input):
 		return
 
-	var fall_speed: float = -player.velocity.y
 	player.move()
 	_peak_y = maxf(_peak_y, player.global_position.y)
 
 	if player.is_on_floor() and player.velocity.y <= 0.0:
-		player.landed.emit(fall_speed)
+		player.on_landed(_peak_y - player.global_position.y)
 		transition_to(&"Ground")
 
 

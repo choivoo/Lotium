@@ -38,7 +38,9 @@ func physics_update(delta: float) -> void:
 	player.face_direction(_dir, delta)
 	player.move()
 
-	if player.is_on_floor():
+	if player.should_swim():
+		transition_to(&"Swim")
+	elif player.is_on_floor():
 		transition_to(&"Ground")
 	elif player.try_grab_wall(_dir if player.is_on_wall() else Vector3.ZERO):
 		return
