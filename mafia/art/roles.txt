@@ -1,0 +1,20 @@
+mafia|Mafia boss in a dark pinstripe suit and fedora, holding a revolver lowered, red glowing eyes in shadow, red accent
+spy|Spy in a long trench coat and turned-up collar, holding binoculars and a folded file, half face hidden, red accent
+madam|Elegant madam in a high-collar long black velvet gown, holding a fan and a wine glass, seductive smile, red accent
+blackmailer|Blackmailer in a grey suit holding an envelope of photos with a finger to his lips, smug, red accent
+citizen|Ordinary townsperson in a cardigan holding a lantern, nervous but brave, gold accent
+police|Police detective in a 1930s uniform with a badge and flashlight, sharp eyes, blue accent
+doctor|Doctor in a long white coat with a medical bag and syringe, calm expression, green accent
+soldier|Soldier in a long military greatcoat with a rifle and helmet, standing guard, olive accent
+politician|Politician in a three-piece suit giving a speech with raised hand, campaign ribbon, gold accent
+medium|Spirit medium in a hooded robe with a crystal ball, ghostly wisps around, purple accent
+reporter|Newspaper reporter with a press card in a hat, holding a camera with flash, yellow accent
+detective|Private detective with a deerstalker cap and magnifying glass, holding a pipe, brown accent
+thug|Street thug in a leather jacket cracking knuckles, bandage on cheek, orange accent
+priest|Priest in a long black cassock with a glowing holy book and rosary, serene, white light accent
+terrorist|Saboteur in a dark hoodie and gas mask holding a lit dynamite bundle, orange fire accent
+judge|Judge in black robes holding a gavel, stern, scales of justice behind, gold accent
+bodyguard|Bodyguard in a black suit and sunglasses with earpiece, shielding with arm, steel blue accent
+jester|Creepy jester clown with a wide painted grin and bells hat, juggling skulls made of paper, magenta accent
+killer|Serial killer in a raincoat and porcelain mask holding a knife behind back, eerie, crimson accent
+survivor|Survivor with backpack and bulletproof vest holding a can of food, wary, teal accent
