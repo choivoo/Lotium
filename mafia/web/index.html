@@ -1,35 +1,41 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>마피아: 밤의 도시 — 온라인</title>
+<title>마피아: 밤의 도시 2.0 — 온라인</title>
+<meta name="description" content="친구들과 인터넷으로 즐기는 마피아 게임. 직업 20종, AI 플레이어, 서버 진행.">
 <link rel="stylesheet" href="style.css">
-<script src="supabase.js"></script>
 <script src="roles.js"></script><script src="game.js"></script>
 </head><body data-phase="lobby">
 <section id="lobby">
-  <h1>마피아<small>밤의 도시</small></h1>
-  <p class="sub">친구들과 인터넷으로 즐기는 마피아 게임 · 직업 20종 · 최소 5명 — 사람이 부족하면 AI 플레이어가 자동 합류</p>
+  <h1>마피아<small>밤의 도시 · 2.0</small></h1>
+  <p class="sub">인터넷으로 즐기는 마피아 · 직업 20종 · 최소 5명(부족하면 AI 자동 합류)<br>방장이 나가도 방은 서버에서 계속 진행됩니다</p>
   <input id="name" placeholder="닉네임" maxlength="10">
-  <button id="mk">방 만들기</button>
-  <div class="or">또는</div>
-  <input id="room" placeholder="방 코드 (예: K3X9P)" maxlength="6">
-  <button id="jn">입장하기</button>
+  <div class="box"><input id="title" placeholder="방 제목 (선택)" maxlength="30"><label><input type="checkbox" id="pub" checked> 공개 방</label><button id="mk">방 만들기</button></div>
+  <div class="box"><input id="room" placeholder="방 코드 (예: K3X9P)" maxlength="6"><button id="jn" class="ghost">코드로 입장</button></div>
   <p id="status"></p>
+  <h3>열린 방</h3><div id="rooms"></div>
   <button id="guide" class="ghost">직업 20종 보기</button>
+  <p class="ver">v2.0</p>
 </section>
 <section id="game" hidden>
-  <header><span>방 <b id="roomcode"></b> <button id="copy" class="mini">초대 링크 복사</button></span><span id="phase"></span><span id="timer"></span></header>
+  <header><span><b id="roomtitle"></b> <small>#<span id="roomcode"></span></small> <button id="copy" class="mini">초대 링크</button> <span id="specs"></span></span><span id="phase"></span><span><span id="timer"></span> <button id="mute" class="mini ghost">🔊</button> <button id="leave" class="mini ghost">나가기</button></span></header>
+  <div id="net"></div>
   <div id="ann"></div>
+  <div id="recap" hidden></div>
   <main>
     <div id="players"></div>
     <div class="col">
       <div id="hint"></div>
       <div id="jury" hidden><button id="yes">찬성 (처형)</button><button id="no" class="ghost">반대</button></div>
-      <div id="hostbar" hidden><select id="cnt" title="게임 인원 (부족하면 AI가 채움)"><option value="5">5명</option><option value="6">6명</option><option value="7" selected>7명</option><option value="8">8명</option><option value="9">9명</option><option value="10">10명</option><option value="11">11명</option><option value="12">12명</option></select><button id="bot1" class="ghost">봇 +1</button><button id="bot5" class="ghost">봇 +5</button><button id="start">게임 시작</button></div>
-      <button id="again" hidden>대기실로</button><button id="skip" class="ghost" hidden>토론 끝내기 투표</button>
+      <div id="hostbar" hidden><select id="cnt" title="게임 인원">
+        <option value="5">5명</option><option value="6">6명</option><option value="7" selected>7명</option><option value="8">8명</option><option value="9">9명</option><option value="10">10명</option><option value="12">12명</option><option value="15">15명</option></select>
+        <label class="ck"><input type="checkbox" id="fast"> 빠른 진행</label><button id="bot1" class="ghost">AI +1</button><button id="start">게임 시작</button></div>
+      <button id="again" hidden>대기실로 (다시 하기)</button><button id="skip" class="ghost" hidden>토론 끝내기 투표</button>
       <div id="chat"></div>
       <form id="send"><input id="msg" placeholder="메시지 입력" maxlength="200" autocomplete="off"><button>전송</button></form>
     </div>
-    <aside><div id="rolecard"></div><div id="notes"></div></aside>
+    <aside><div id="rolecard"></div>
+      <div id="willbox" hidden><textarea id="will" maxlength="120" placeholder="유언 (죽으면 공개됩니다)"></textarea><button id="savewill" class="mini">유언 저장</button></div>
+      <div id="notes"></div></aside>
   </main>
 </section>
 <div id="roles" hidden></div><div id="banner"></div><div id="reveal" hidden></div>
