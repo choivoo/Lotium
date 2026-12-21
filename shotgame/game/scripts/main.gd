@@ -5,13 +5,13 @@ extends Control
 
 const MAXD_ME := 6
 const OPP := [
-	{"id": "rena", "name": "레나", "title": "골목 바의 바텐더", "maxd": 5, "smart": 0.55,
+	{"id": "rena", "name": "레나", "title": "골목 바의 바텐더", "maxd": 5, "smart": 0.55, "acc": "3ae8ff",
 	 "intro": ["어서 와. 오늘 밤 첫 손님이네.", "룰은 간단해. 잔은 순서대로. 마시든가, 먹이든가.", "독주가 몇 잔인지는 알려줄게. 어느 잔인지는… 비밀."],
 	 "lose": "후아… 너, 술 좀 하네. 다음 테이블로 가 봐. 거긴 나처럼 착하지 않아."},
-	{"id": "doyun", "name": "도윤", "title": "뒷골목 타짜", "maxd": 6, "smart": 0.75,
+	{"id": "doyun", "name": "도윤", "title": "뒷골목 타짜", "maxd": 6, "smart": 0.75, "acc": "9cff3a",
 	 "intro": ["레나 누나를 이겼다고? 운이겠지.", "난 잔 냄새만 맡아도 안다. 각오해."],
 	 "lose": "말도 안 돼… 내가 잔을 잘못 읽다니. 마담한테 가 봐. 거기서 끝날 거다."},
-	{"id": "veronica", "name": "베로니카", "title": "지하 카지노의 여왕", "maxd": 7, "smart": 0.95,
+	{"id": "veronica", "name": "베로니카", "title": "지하 카지노의 여왕", "maxd": 7, "smart": 0.95, "acc": "ff2a4a",
 	 "intro": ["여기까지 걸어서 온 손님은 오랜만이네요.", "내 테이블에서는 잔이 거짓말을 하지 않아요. 거짓말하는 건 사람이죠.", "자, 마지막 잔까지."],
 	 "lose": "……훌륭해요. 오늘 밤, 이 도시의 마지막 잔은 당신 거예요."},
 ]
@@ -88,20 +88,26 @@ func _build() -> void:
 		var c := ColorRect.new(); c.color = Color("160c1c"); c.set_anchors_preset(PRESET_FULL_RECT); add_child(c)
 	por = TextureRect.new(); por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	por.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT; por.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	por.anchor_left = 0.5; por.anchor_right = 0.5; por.offset_left = -260; por.offset_right = 260
-	por.offset_top = 20; por.offset_bottom = 470; por.pivot_offset = Vector2(260, 450)
+	por.anchor_left = 0.5; por.anchor_right = 0.5; por.offset_left = -330; por.offset_right = 330
+	por.offset_top = 24; por.offset_bottom = 560; por.pivot_offset = Vector2(330, 500)
 	add_child(por)
 	# 바 카운터
-	var counter := ColorRect.new(); counter.color = Color(0.12, 0.06, 0.05, 0.92)
+	var counter := ColorRect.new(); counter.color = Color(0.03, 0.02, 0.04, 0.9)
 	counter.anchor_right = 1; counter.anchor_top = 1; counter.anchor_bottom = 1; counter.offset_top = -300
 	add_child(counter)
-	var edge := ColorRect.new(); edge.color = Color("b06a30"); edge.anchor_right = 1; edge.anchor_top = 1; edge.anchor_bottom = 1
+	var edge := ColorRect.new(); edge.color = Color("ff5ab0"); edge.anchor_right = 1; edge.anchor_top = 1; edge.anchor_bottom = 1
 	edge.offset_top = -304; edge.offset_bottom = -296; add_child(edge)
 	rack = Control.new(); rack.anchor_left = 0.5; rack.anchor_right = 0.5; rack.anchor_top = 1; rack.anchor_bottom = 1
 	rack.offset_left = -330; rack.offset_right = 330; rack.offset_top = -290; rack.offset_bottom = -180
 	rack.draw.connect(_draw_rack); add_child(rack)
+	var bt := _tex("res://assets/props/bottle.png")
+	if bt:
+		var bo := TextureRect.new(); bo.texture = bt; bo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		bo.anchor_left = 1; bo.anchor_right = 1; bo.anchor_top = 1; bo.anchor_bottom = 1
+		bo.offset_left = -330; bo.offset_right = -200; bo.offset_top = -420; bo.offset_bottom = -180; bo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		add_child(bo)
 	op_bar = Control.new(); op_bar.position = Vector2(20, 20); op_bar.size = Vector2(380, 70); op_bar.draw.connect(func(): _draw_meter(op_bar, "op")); add_child(op_bar)
-	me_bar = Control.new(); me_bar.anchor_top = 1; me_bar.anchor_bottom = 1; me_bar.offset_left = 20; me_bar.offset_top = -170; me_bar.offset_right = 420; me_bar.offset_bottom = -110
+	me_bar = Control.new(); me_bar.anchor_top = 1; me_bar.anchor_bottom = 1; me_bar.offset_left = 20; me_bar.offset_top = -230; me_bar.offset_right = 420; me_bar.offset_bottom = -160
 	me_bar.draw.connect(func(): _draw_meter(me_bar, "me")); add_child(me_bar)
 	op_items_lb = Label.new(); op_items_lb.position = Vector2(20, 96); op_items_lb.add_theme_font_size_override("font_size", 16)
 	op_items_lb.add_theme_color_override("font_color", Color("e8b8d8")); add_child(op_items_lb)
@@ -116,7 +122,7 @@ func _build() -> void:
 	btn_me = _btn("내가 마신다", func(): _choose("me", "me")); act.add_child(btn_me)
 	btn_op = _btn("상대에게 먹인다", func(): _choose("me", "op")); act.add_child(btn_op)
 	item_box = HBoxContainer.new(); item_box.anchor_top = 1; item_box.anchor_bottom = 1
-	item_box.offset_left = 20; item_box.offset_top = -100; item_box.offset_right = 900; item_box.offset_bottom = -54
+	item_box.offset_left = 16; item_box.offset_top = -150; item_box.offset_right = 380; item_box.offset_bottom = -10
 	item_box.add_theme_constant_override("separation", 8); add_child(item_box)
 	log_lb = RichTextLabel.new(); log_lb.bbcode_enabled = true; log_lb.scroll_following = true
 	log_lb.anchor_left = 1; log_lb.anchor_right = 1; log_lb.offset_left = -400; log_lb.offset_right = -16; log_lb.offset_top = 16; log_lb.offset_bottom = 300
@@ -175,7 +181,7 @@ func _draw_meter(c: Control, who: String) -> void:
 		var r := Rect2(i * 40, 30, 32, 32)
 		c.draw_rect(r, Color("3a1830"))
 		if i < d: c.draw_rect(r.grow(-4), Color("ff4a7a") if i >= mx - 2 else Color("e8a040"))
-		c.draw_rect(r, Color("e05aa0"), false, 2)
+		c.draw_rect(r, Color(OPP[stage].acc) if who == "op" else Color("ff5ab0"), false, 2)
 
 func _draw_rack() -> void:
 	var n := glasses.size()
@@ -187,10 +193,10 @@ func _draw_rack() -> void:
 		var glass := Color(0.75, 0.85, 1.0, 0.25 if gone else 0.55)
 		rack.draw_rect(r, glass); rack.draw_rect(r, Color(1, 1, 1, 0.7 if not gone else 0.2), false, 2)
 		if not gone:
-			var liquid := Color("c8a0d8")
+			var liquid := Color(OPP[stage].acc).lerp(Color.WHITE, 0.35)
 			if i == total - n and known.has("me"):
 				liquid = Color("ff3a5a") if known.me else Color("7ad8ff")
-			rack.draw_rect(Rect2(x - 22, 38, 44, 48), liquid)
+			rack.draw_rect(Rect2(x - 30, 30, 60, 62), Color(liquid, 0.18)); rack.draw_rect(Rect2(x - 22, 38, 44, 48), liquid)
 			if i == total - n:
 				rack.draw_string(font_b, Vector2(x - 20, 10), "다음", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
@@ -256,8 +262,17 @@ func _refresh() -> void:
 	for c in item_box.get_children(): c.queue_free()
 	for i in items.me.size():
 		var k: String = items.me[i]
-		var b := _btn(ITEMS[k][0], func(): _use("me", k), 140); b.tooltip_text = ITEMS[k][1]
-		b.add_theme_font_size_override("font_size", 16); b.custom_minimum_size.y = 44; b.disabled = not my
+		var b := _btn("", func(): _use("me", k), 84); b.tooltip_text = ITEMS[k][0] + " — " + ITEMS[k][1]
+		b.custom_minimum_size = Vector2(84, 140); b.disabled = not my
+		var ct := _tex("res://assets/cards/%s.png" % k)
+		if ct:
+			var tr := TextureRect.new(); tr.texture = ct; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.set_anchors_preset(PRESET_FULL_RECT)
+			tr.offset_left = 3; tr.offset_top = 3; tr.offset_right = -3; tr.offset_bottom = -22; tr.mouse_filter = MOUSE_FILTER_IGNORE
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR; b.add_child(tr)
+		var lb := Label.new(); lb.text = ITEMS[k][0]; lb.add_theme_font_size_override("font_size", 12)
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.anchor_top = 1; lb.anchor_bottom = 1; lb.anchor_right = 1
+		lb.offset_top = -20; lb.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(lb)
 		item_box.add_child(b)
 	var names := []
 	for k in items.op: names.append(ITEMS[k][0])
@@ -278,6 +293,7 @@ func _use(who: String, k: String) -> void:
 	items[who].erase(k)
 	var nm: String = "나" if who == "me" else OPP[stage].name
 	_log("%s: [color=#a0e0ff]%s[/color] 사용" % [nm, ITEMS[k][0]])
+	_card_fx(k)
 	match k:
 		"sniff":
 			known[who] = glasses[0]
@@ -293,6 +309,20 @@ func _use(who: String, k: String) -> void:
 		"toast": skip["op" if who == "me" else "me"] = true
 		"dbl": dbl = true
 	_refresh()
+
+func _card_fx(k: String) -> void:
+	var ct := _tex("res://assets/cards/%s.png" % k)
+	if ct == null: return
+	var tr := TextureRect.new(); tr.texture = ct; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT; tr.size = Vector2(220, 390); tr.mouse_filter = MOUSE_FILTER_IGNORE
+	tr.position = size / 2 - tr.size / 2 + Vector2(0, 60); tr.pivot_offset = tr.size / 2; tr.scale = Vector2(0.3, 0.3); tr.modulate.a = 0
+	add_child(tr)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(tr, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(tr, "modulate:a", 1.0, 0.2)
+	tw.chain().tween_interval(0.6)
+	tw.chain().tween_property(tr, "modulate:a", 0.0, 0.3)
+	tw.chain().tween_callback(tr.queue_free)
 
 func _choose(chooser: String, target: String) -> void:
 	if busy or glasses.is_empty(): return

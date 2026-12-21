@@ -5,6 +5,12 @@ A='art'; G='game/assets'
 for f in os.listdir(A):
     if not f.endswith('.png'): continue
     im=Image.open(os.path.join(A,f)).convert('RGB')
+    if f.startswith('card_'):
+        im.resize((360,640),Image.LANCZOS).save(f'{G}/cards/{f[5:]}'); continue
+    if f=='bottle.png':
+        a=np.asarray(im).astype(int); r,g,b=a[...,0],a[...,1],a[...,2]
+        al=np.where((g>150)&(r<120)&(b<120),0,255).astype(np.uint8)
+        o=Image.fromarray(np.dstack([a.astype(np.uint8),al]),'RGBA'); o=o.crop(o.getbbox()); o.thumbnail((400,600)); o.save(f'{G}/props/bottle.png'); continue
     if f.startswith('bg_'):
         im.resize((1600,900),Image.LANCZOS).save(f'{G}/bg/{f[3:]}'); continue
     a=np.asarray(im).astype(int); r,g,b=a[...,0],a[...,1],a[...,2]
