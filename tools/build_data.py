@@ -13,9 +13,30 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = json.load(open(os.path.join(ROOT, 'tools', 'scraped-f1-f8.json')))
 OLD = {f['id']: {s['title']: s for c in f['chapters'] for s in c['segments']} for f in src['films']}
 
+def merge(F):
+    """fN_more.py 의 보충 원고를 끼워 넣는다.
+    EXTRA = {챕터번호: [(앞에_올_구간_제목 또는 None(끝), 구간튜플), ...]}
+    NEW   = [(이_챕터번호_뒤에, (제목, 요약, [구간...])), ...]  (원래 챕터 번호 기준)"""
+    try:
+        m = importlib.import_module(f"{F['id']}_more")
+    except ModuleNotFoundError:
+        return F['chapters']
+    chs = [(t, s, list(g)) for t, s, g in F['chapters']]
+    for cno, items in getattr(m, 'EXTRA', {}).items():
+        segs = chs[cno - 1][2]
+        for before, seg in items:
+            idx = next((i for i, x in enumerate(segs) if x[2] == before), len(segs)) if before else len(segs)
+            segs.insert(idx, seg)
+    out = []
+    new = getattr(m, 'NEW', [])
+    for i, c in enumerate(chs, 1):
+        out.append(c)
+        out += [nc for after, nc in new if after == i]
+    return out
+
 def build(F):
     chapters = []
-    for ci, (title, summary, segs) in enumerate(F['chapters'], 1):
+    for ci, (title, summary, segs) in enumerate(merge(F), 1):
         cid = f"{F['id']}-c{ci:02d}"
         out = []
         for si, (typ, interp, stitle, std, brief, deep) in enumerate(segs, 1):
