@@ -11,11 +11,13 @@ config_version=5
 [application]
 
 config/name="Lotium"
-run/main_scene="res://levels/test/asset_gallery.tscn"
+run/main_scene="res://levels/test/movement_lab.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
 
 [autoload]
 
+InputBindings="*res://src/autoload/input_bindings.gd"
+DebugTools="*res://src/autoload/debug_tools.gd"
 Capture="*res://src/autoload/capture.gd"
 
 [debug]

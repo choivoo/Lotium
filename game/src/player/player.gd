@@ -1,0 +1,153 @@
+class_name Player
+extends CharacterBody3D
+## Player body. Owns shared movement primitives; per-mode logic lives in `states/`.
+
+signal landed(fall_speed: float)
+signal jumped
+
+@export var config: PlayerConfig
+@export var camera_rig_path: NodePath
+
+var input_enabled: bool = true
+var god_mode: bool = false  # debug
+
+var coyote_timer: float = 0.0
+var jump_buffer_timer: float = 0.0
+var is_sprinting: bool = false
+var last_floor_y: float = 0.0
+
+@onready var state_machine: StateMachine = $StateMachine
+@onready var stamina: StaminaComponent = $Stamina
+@onready var visual: Node3D = $Visual
+
+var _camera_rig: Node3D
+
+
+func _ready() -> void:
+	add_to_group(&"player")
+	floor_max_angle = deg_to_rad(config.floor_max_angle_deg)
+	floor_snap_length = config.floor_snap
+	if not camera_rig_path.is_empty():
+		_camera_rig = get_node(camera_rig_path) as Node3D
+	state_machine.start(self)
+
+
+func _physics_process(delta: float) -> void:
+	_tick_input_timers(delta)
+	state_machine.physics_update(delta)
+	stamina.tick(delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	state_machine.handle_input(event)
+
+
+# --- input -----------------------------------------------------------------
+
+## Camera-relative movement input on the XZ plane, length 0..1 (analog preserved).
+func get_move_input() -> Vector3:
+	if not input_enabled:
+		return Vector3.ZERO
+	var raw: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	if raw.length_squared() < 0.0001:
+		return Vector3.ZERO
+	var yaw: float = _camera_rig.global_rotation.y if _camera_rig else 0.0
+	var dir := Vector3(raw.x, 0.0, raw.y).rotated(Vector3.UP, yaw)
+	return dir.limit_length(1.0)
+
+
+func wants_sprint() -> bool:
+	return input_enabled and Input.is_action_pressed(&"sprint")
+
+
+func consume_jump_buffer() -> bool:
+	if jump_buffer_timer > 0.0:
+		jump_buffer_timer = 0.0
+		return true
+	return false
+
+
+func _tick_input_timers(delta: float) -> void:
+	jump_buffer_timer = maxf(jump_buffer_timer - delta, 0.0)
+	coyote_timer = maxf(coyote_timer - delta, 0.0)
+	if input_enabled and Input.is_action_just_pressed(&"jump"):
+		jump_buffer_timer = config.jump_buffer_time
+
+
+# --- movement primitives ----------------------------------------------------
+
+## Moves horizontal velocity toward `target` (a velocity on XZ). Turning keeps speed instead of
+## braking through zero, which is what makes direction changes feel responsive.
+func steer_horizontal(target: Vector3, accel: float, decel: float, delta: float) -> void:
+	var h := Vector3(velocity.x, 0.0, velocity.z)
+	var speed: float = h.length()
+	var target_speed: float = target.length()
+	if target_speed < 0.001:
+		h = h.move_toward(Vector3.ZERO, decel * delta)
+	elif speed < 0.1:
+		h = h.move_toward(target, accel * delta)
+	else:
+		var cur_dir: Vector3 = h / speed
+		var tgt_dir: Vector3 = target / target_speed
+		var angle: float = cur_dir.signed_angle_to(tgt_dir, Vector3.UP)
+		if absf(rad_to_deg(angle)) > config.skid_angle_deg:
+			cur_dir = tgt_dir  # pivot
+			speed *= 0.35
+		else:
+			var max_turn: float = deg_to_rad(config.turn_rate_deg) * delta
+			cur_dir = cur_dir.rotated(Vector3.UP, clampf(angle, -max_turn, max_turn))
+		var rate: float = accel if target_speed > speed else decel
+		speed = move_toward(speed, target_speed, rate * delta)
+		h = cur_dir * speed
+	velocity.x = h.x
+	velocity.z = h.z
+
+
+func apply_gravity(delta: float) -> void:
+	var g: float = config.rise_gravity() if velocity.y > 0.0 else config.fall_gravity()
+	velocity.y = maxf(velocity.y - g * delta, -config.max_fall_speed)
+
+
+func do_jump() -> void:
+	velocity.y = config.jump_velocity()
+	var h := Vector3(velocity.x, 0.0, velocity.z) * config.sprint_jump_carry
+	velocity.x = h.x
+	velocity.z = h.z
+	coyote_timer = 0.0
+	jump_buffer_timer = 0.0
+	jumped.emit()
+
+
+func face_direction(dir: Vector3, delta: float) -> void:
+	if dir.length_squared() < 0.0001:
+		return
+	var target_yaw: float = atan2(dir.x, dir.z)
+	visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, 1.0 - exp(-config.visual_turn_rate * delta))
+
+
+func horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+func move() -> void:
+	move_and_slide()
+
+
+# --- debug / persistence -----------------------------------------------------
+
+func teleport(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	state_machine.transition_to(&"Air")
+
+
+func save_data() -> Dictionary:
+	return {"pos": [global_position.x, global_position.y, global_position.z],
+		"yaw": visual.rotation.y, "stamina": stamina.save_data()}
+
+
+func load_data(d: Dictionary) -> void:
+	var p: Array = d.get("pos", [0, 0, 0])
+	teleport(Vector3(p[0], p[1], p[2]))
+	visual.rotation.y = float(d.get("yaw", 0.0))
+	stamina.load_data(d.get("stamina", {}))
