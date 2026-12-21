@@ -7,7 +7,7 @@
 </head><body data-phase="lobby">
 <section id="lobby">
   <h1>마피아<small>밤의 도시</small></h1>
-  <p class="sub">친구들과 인터넷으로 즐기는 마피아 게임 · 직업 20종 · 4~20명 (봇으로 채우기 가능)</p>
+  <p class="sub">친구들과 인터넷으로 즐기는 마피아 게임 · 직업 20종 · 최소 5명 — 사람이 부족하면 AI 플레이어가 자동 합류</p>
   <input id="name" placeholder="닉네임" maxlength="10">
   <button id="mk">방 만들기</button>
   <div class="or">또는</div>
@@ -24,13 +24,13 @@
     <div class="col">
       <div id="hint"></div>
       <div id="jury" hidden><button id="yes">찬성 (처형)</button><button id="no" class="ghost">반대</button></div>
-      <div id="hostbar" hidden><button id="bot1" class="ghost">봇 +1</button><button id="bot5" class="ghost">봇 +5</button><button id="start">게임 시작</button></div>
-      <button id="again" hidden>대기실로</button>
+      <div id="hostbar" hidden><select id="cnt" title="게임 인원 (부족하면 AI가 채움)"><option value="5">5명</option><option value="6">6명</option><option value="7" selected>7명</option><option value="8">8명</option><option value="9">9명</option><option value="10">10명</option><option value="11">11명</option><option value="12">12명</option></select><button id="bot1" class="ghost">봇 +1</button><button id="bot5" class="ghost">봇 +5</button><button id="start">게임 시작</button></div>
+      <button id="again" hidden>대기실로</button><button id="skip" class="ghost" hidden>토론 끝내기 투표</button>
       <div id="chat"></div>
       <form id="send"><input id="msg" placeholder="메시지 입력" maxlength="200" autocomplete="off"><button>전송</button></form>
     </div>
     <aside><div id="rolecard"></div><div id="notes"></div></aside>
   </main>
 </section>
-<div id="roles" hidden></div>
+<div id="roles" hidden></div><div id="banner"></div><div id="reveal" hidden></div>
 </body></html>

@@ -24,8 +24,8 @@ async function connect(room) {
 }
 function onMsg(m) {
   if (m.t.startsWith("h:")) { if (me.host) hostHandle(m); return; }   // 호스트 수신용
-  if (m.t === "state") { if (!pub || pub.phase !== m.s.phase) myTarget = null; pub = m.s; deadlineLocal = Date.now() + m.s.left; render(); return; }
-  if (m.t === "priv" && m.to === me.id) { Object.assign(priv, m.p); if (m.note) priv.notes.push(m.note); render(); return; }
+  if (m.t === "state") { if (!pub || pub.phase !== m.s.phase) { myTarget = null; phaseFx(m.s); } pub = m.s; deadlineLocal = Date.now() + m.s.left; render(); return; }
+  if (m.t === "priv" && m.to === me.id) { if (m.p.role && m.p.role !== priv.role) revealRole(m.p.role); if (m.note) beep(660, .12); Object.assign(priv, m.p); if (m.note) priv.notes.push(m.note); render(); return; }
   if (m.t === "chat" && (m.to === "all" || m.to.includes(me.id))) { addChat(m); return; }
 }
 
@@ -91,6 +91,7 @@ function render() {
   $("#jury").hidden = !(pub.phase === "jury" && alive && pub.accused !== me.id);
   $("#hostbar").hidden = !(me.host && pub.phase === "lobby");
   $("#again").hidden = !(me.host && pub.phase === "end");
+  $("#skip").hidden = !(pub.phase === "day" && alive);
 }
 function nameOf(id) { const p = pub && pub.players.find(p => p.id === id); return p ? p.name : "?"; }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
@@ -120,7 +121,7 @@ setInterval(() => {
 // ================= 호스트 =================
 function hostInit() {
   H = {phase: "lobby", day: 0, players: [], deadline: 0, ann: [], actions: {}, votes: {}, jury: {}, accused: null,
-       voteBlock: [], muted: [], winner: "", bombs: {}};
+       voteBlock: [], muted: [], winner: "", bombs: {}, sus: {}, claims: {}, skip: new Set()};
   setInterval(hostTick, 400);
   pushState();
 }
@@ -150,6 +151,12 @@ function hostHandle(m) {
   if (!p.alive) return;
   if (m.t === "h:act" && H.phase === "night") { H.actions[p.id] = m.target; if (p.role === "mafia" || (ROLES[p.role].team === "mafia" && !H.players.some(x => x.alive && x.role === "mafia"))) sys(`${p.name}: ${hp(m.target)?.name} 지목`, mafiaChatIds()); return; }
   if (m.t === "h:vote" && H.phase === "vote" && !H.voteBlock.includes(p.id)) { H.votes[p.id] = m.target; pushState(); return; }
+  if (m.t === "h:skip" && H.phase === "day") {
+    H.skip.add(p.id); const humans = aliveP().filter(x => !x.bot);
+    sys(`${p.name} 님이 토론 종료에 찬성했습니다. (${humans.filter(x => H.skip.has(x.id)).length}/${humans.length})`);
+    if (humans.every(x => H.skip.has(x.id))) H.deadline = Date.now();
+    return;
+  }
   if (m.t === "h:jury" && H.phase === "jury" && p.id !== H.accused) { H.jury[p.id] = !!m.yes; return; }
 }
 function resendPriv(p) { if (p.role) sendPriv(p.id, {role: p.role, mates: ROLES[p.role].team === "mafia" && (p.role !== "spy" || p.contact) ? mafiaChatIds() : [], usedOnce: !!p.usedOnce}); }
@@ -161,6 +168,7 @@ function routeChat(p, text) {
   if (H.muted.includes(p.id) && H.phase !== "lobby" && H.phase !== "end") return;
   if (H.phase === "defense" && p.id !== H.accused) return;
   send({t: "chat", ch: "day", name: p.name, text, to: "all"});
+  if (!p.bot && H.phase !== "lobby") learnFromChat(p, text);
 }
 function addBots(k) {
   for (let i = 0; i < k && H.players.length < 20; i++) {
@@ -170,10 +178,11 @@ function addBots(k) {
   pushState();
 }
 function startGame() {
-  if (H.players.length < 4) return alert("4명 이상 필요합니다 (봇 추가 가능)");
+  const want = Math.max(5, +($("#cnt")?.value || 7));
+  if (H.players.length < want) { addBots(want - H.players.length); sys(`AI 플레이어가 합류해 ${H.players.length}명이 되었습니다.`); }
   const roles = dealRoles(H.players.length);
-  H.players.forEach((p, i) => Object.assign(p, {role: roles[i], alive: true, vest: 2, soldierUsed: false, usedOnce: false, contact: false, scooped: false}));
-  H.day = 0; H.winner = "";
+  H.players.forEach((p, i) => Object.assign(p, {know: {}, role: roles[i], alive: true, vest: 2, soldierUsed: false, usedOnce: false, contact: false, scooped: false}));
+  H.day = 0; H.winner = ""; H.sus = {}; H.claims = {}; H.bombs = {};
   for (const p of H.players) resendPriv(p);
   sys("게임이 시작되었습니다! 각자 직업을 확인하세요.");
   toNight();
@@ -187,7 +196,7 @@ function toNight() {
 }
 function hostTick() {
   if (!H || H.phase === "lobby" || H.phase === "end" || Date.now() < H.deadline) return;
-  ({night: resolveNight, morning: () => { sys("☀️ 토론을 시작하세요."); setPhase("day", T.day); botsChat(); },
+  ({night: resolveNight, morning: () => { H.skip = new Set(); sys("☀️ 토론을 시작하세요."); setPhase("day", T.day); botsChat(); },
     day: () => { H.votes = {}; sys("🗳️ 투표 시간입니다. 처형할 사람을 고르세요."); setPhase("vote", T.vote); botsVote(); },
     vote: endVote, defense: () => { H.jury = {}; sys("⚖️ 찬반 투표를 진행합니다."); setPhase("jury", T.jury); botsJury(); },
     jury: endJury, result: () => { if (!checkWin()) toNight(); }})[H.phase]();
@@ -237,7 +246,7 @@ function resolveNight() {
   for (const p of by("police")) {
     const t = hp(A[p.id]); const isM = ROLES[t.role].team === "mafia";
     sendPriv(p.id, {}, `${H.day}일차 조사: ${t.name} 님은 마피아 팀${isM ? "입니다!" : "이 아닙니다."}`);
-    p.notes = true;
+    p.know[t.id] = isM;
   }
   for (const p of by("spy")) {
     const t = hp(A[p.id]); sendPriv(p.id, {}, `${t.name} 님의 직업은 ${ROLES[t.role].n}입니다.`);
@@ -251,7 +260,7 @@ function resolveNight() {
   for (const p of by("detective")) { const t = hp(A[p.id]); const w = A[t.id] && actors.includes(t) ? hp(A[t.id]) : null; sendPriv(p.id, {}, w ? `${t.name} 님은 밤에 ${w.name} 님에게 갔습니다.` : `${t.name} 님은 밤에 아무 데도 가지 않았습니다.`); }
   for (const p of by("reporter")) {
     const t = hp(A[p.id]); if (p.usedOnce || !t) continue; p.usedOnce = true; resendPriv(p);
-    t.scooped = true; ann.push(`📰 특종! ${t.name} 님의 직업은 '${ROLES[t.role].n}'(이)라고 합니다!`);
+    t.scooped = true; addSus(t.id, isM(t) ? 10 : t.role === "jester" ? -20 : -4); ann.push(`📰 특종! ${t.name} 님의 직업은 '${ROLES[t.role].n}'(이)라고 합니다!`);
   }
   for (const p of by("terrorist")) H.bombs[p.id] = A[p.id];
   for (const p of actors) if (blocked.has(p.id) && p.role !== "madam") sendPriv(p.id, {}, "마담의 유혹에 빠져 능력을 쓰지 못했습니다.");
@@ -272,7 +281,7 @@ function tally() {
 function endVote() {
   const c = Object.entries(tally()).sort((a, b) => b[1] - a[1]);
   if (!c.length || (c[1] && c[1][1] === c[0][1])) { sys("투표가 동률이거나 없어서 아무도 지목되지 않았습니다."); H.ann = ["투표 무산"]; return setPhase("result", T.result); }
-  H.accused = c[0][0]; sys(`🎤 ${hp(H.accused).name} 님이 최다 득표로 지목되었습니다. 최후의 변론을 하세요.`);
+  H.accused = c[0][0]; addSus(H.accused, 1); sys(`🎤 ${hp(H.accused).name} 님이 최다 득표로 지목되었습니다. 최후의 변론을 하세요.`);
   setPhase("defense", T.defense); botsDefense();
 }
 function endJury() {
@@ -282,6 +291,7 @@ function endJury() {
   if (yes > no) {
     if (a.role === "politician") ann.push(`🎩 ${a.name} 님은 정치인이라 처형되지 않았습니다!`);
     else {
+      if (!isM(a)) for (const [id, r] of Object.entries(H.claims)) if (r === "police" && hp(id).alive) addSus(id, 3);
       kill(a); ann.push(`⚰️ ${a.name} 님이 처형되었습니다. (직업: ${ROLES[a.role].n})`);
       if (a.role === "jester") { H.ann = ann; ann.forEach(x => sys(x)); return endGame(`🃏 광대 ${a.name} 님의 승리! 처형당하는 것이 목적이었습니다.`, [a]); }
       if (a.role === "terrorist" && H.bombs[a.id] && hp(H.bombs[a.id])?.alive) { const b = hp(H.bombs[a.id]); kill(b); ann.push(`💥 테러리스트가 ${b.name} 님과 함께 폭사했습니다! (직업: ${ROLES[b.role].n})`); }
@@ -308,35 +318,112 @@ function endGame(text, winners) {
 }
 function backToLobby() { H.players = H.players.map(p => ({id: p.id, name: p.name, bot: p.bot, alive: true})); H.phase = "lobby"; H.ann = []; H.day = 0; pushState(); for (const p of H.players) sendPriv(p.id, {role: null, mates: [], notes: []}); }
 
-// ---------- 봇 ----------
+// ---------- AI 플레이어 ----------
 const rnd = a => a[Math.floor(Math.random() * a.length)];
-const later = (f, max) => setTimeout(f, 800 + Math.random() * max);
+const later = (f, max, min = 1500) => setTimeout(f, min + Math.random() * max);
+const isM = p => ROLES[p.role].team === "mafia";
+const sus = id => (H.sus[id] || 0);
+const addSus = (id, v) => { H.sus[id] = sus(id) + v; };
+function others(b) { return aliveP().filter(p => p.id !== b.id); }
+function topSus(pool) { return pool.slice().sort((x, y) => sus(y.id) - sus(x.id) || Math.random() - 0.5)[0]; }
 function botsNight() {
+  const claimed = role => aliveP().filter(p => H.claims[p.id] === role);
   for (const b of H.players.filter(p => p.bot && p.alive)) {
     const a = ROLES[b.role].act; if (!a || ((b.role === "priest" || b.role === "reporter") && b.usedOnce)) continue;
     later(() => {
       if (H.phase !== "night" || !b.alive) return;
-      let pool = DEAD_TARGET.has(a) ? H.players.filter(p => !p.alive) : aliveP();
-      if (SELF_ONLY.has(a)) pool = Math.random() < 0.5 ? [b] : [];
-      if (["kill", "seduce", "silence"].includes(a)) pool = pool.filter(p => ROLES[p.role].team !== "mafia");
-      if (!["heal", "vest"].includes(a)) pool = pool.filter(p => p.id !== b.id);
-      if (pool.length) hostHandle({t: "h:act", from: b.id, target: rnd(pool).id});
-    }, T.night * 600);
+      const human1 = arr => H.day === 1 && arr.some(p => p.bot) ? arr.filter(p => p.bot) : arr;
+      const non = human1(others(b).filter(p => !isM(p)));
+      let t = null;
+      if (a === "kill" || (isM(b) && a !== "spy" && !H.players.some(x => x.alive && x.role === "mafia") && mafiaChatIds().includes(b.id))) {
+        // 마피아: 능력자 주장자 → 신뢰받는 사람 → 무작위
+        const mates = H.players.filter(x => x.bot && x.alive && x.role === "mafia" && x.id !== b.id && H.actions[x.id]);
+        t = mates.length ? hp(H.actions[mates[0].id]) : (claimed("police")[0] && !isM(claimed("police")[0]) ? claimed("police")[0] : claimed("doctor").find(p => !isM(p)) || non.slice().sort((x, y) => sus(x.id) - sus(y.id))[0]);
+      } else if (a === "kill2") t = rnd(human1(others(b)));
+      else if (a === "investigate") { const un = others(b).filter(p => !(p.id in b.know)); t = topSus(un.length ? un : others(b)); }
+      else if (a === "heal" || a === "guard") { const pol = claimed("police").filter(p => !isM(p) || isM(b)); t = pol[0] || (a === "heal" && Math.random() < 0.4 ? b : rnd(others(b))); }
+      else if (a === "vest") t = Math.random() < 0.45 ? b : null;
+      else if (DEAD_TARGET.has(a)) { const d = H.players.filter(p => !p.alive); t = a === "revive" ? d.find(p => !isM(p) && H.claims[p.id]) || (H.day > 2 ? rnd(d) : null) : rnd(d); }
+      else if (["seduce", "silence"].includes(a)) t = claimed("police")[0] || rnd(non);
+      else if (a === "bomb") t = topSus(others(b));
+      else if (a === "scoop") t = H.day >= 2 ? topSus(others(b)) : null;
+      else t = topSus(others(b));
+      if (t) hostHandle({t: "h:act", from: b.id, target: t.id});
+    }, T.night * 500, 2000);
   }
 }
-const LINES = ["저는 시민이에요 진짜로", "어젯밤 수상한 사람 있었나요?", "조용한 사람이 제일 수상해요", "일단 정보부터 모아봐요", "저 믿어주세요…", "경찰분 결과 공유해 주세요", "음… 감이 안 오네", "오늘은 신중하게 투표합시다"];
-function botsChat() { for (const b of H.players.filter(p => p.bot && p.alive)) if (Math.random() < 0.5) later(() => H.phase === "day" && b.alive && routeChat(b, rnd(LINES)), T.day * 700); }
-function botsVote() {
-  for (const b of H.players.filter(p => p.bot && p.alive)) later(() => {
-    if (H.phase !== "vote" || !b.alive) return;
-    let pool = aliveP().filter(p => p.id !== b.id && (ROLES[b.role].team !== "mafia" || ROLES[p.role].team !== "mafia"));
-    const t = tally(); const top = Object.entries(t).sort((x, y) => y[1] - x[1])[0];
-    const pick = top && Math.random() < 0.5 && hp(top[0]).id !== b.id ? top[0] : pool.length && rnd(pool).id;
-    if (pick) hostHandle({t: "h:vote", from: b.id, target: pick});
-  }, T.vote * 700);
+const IDLE = ["어젯밤 수상한 움직임 본 사람 있나요?", "조용한 사람이 제일 수상해요", "정보부터 모아봐요", "경찰분 있으면 결과 공유해 주세요", "음… 아직 감이 안 오네요", "오늘은 신중하게 투표합시다", "능력자분들 너무 빨리 밝히지는 마세요"];
+function botsChat() {
+  const bots = H.players.filter(p => p.bot && p.alive);
+  const dead = H.ann.filter(a => /사망|살해|처형/.test(a));
+  for (const b of bots) {
+    const lines = [];
+    // 경찰: 마피아를 찾았으면 공개
+    if (b.role === "police") {
+      const found = Object.entries(b.know).find(([id, m]) => m && hp(id).alive);
+      if (found) { lines.push(() => { H.claims[b.id] = "police"; addSus(found[0], 6); return `저 경찰입니다. ${hp(found[0]).name} 님 조사 결과 마피아입니다! 오늘 꼭 잡아야 해요.`; }); }
+      else if (H.day >= 3 && Object.keys(b.know).length) { const [id] = Object.entries(b.know).find(([i, m]) => !m && hp(i).alive) || []; if (id) lines.push(() => { H.claims[b.id] = "police"; addSus(id, -4); return `경찰입니다. ${hp(id).name} 님은 시민 확인했어요.`; }); }
+    }
+    // 마피아: 가짜 경찰 행세 (진짜 경찰 공개가 없을 때)
+    if (isM(b) && H.day >= 2 && Math.random() < 0.3 && !Object.values(H.claims).includes("police")) {
+      const v = topSus(others(b).filter(p => !isM(p)));
+      if (v) lines.push(() => { H.claims[b.id] = "police"; addSus(v.id, 4); return `사실 제가 경찰이에요. ${v.name} 님 마피아로 나왔습니다.`; });
+    }
+    if (dead.length && Math.random() < 0.3) lines.push(() => rnd(["안타깝네요… 마피아가 빠르네요", "능력자가 죽었으면 큰일인데", "다음은 누구 차례일지 무섭네요"]));
+    const top = topSus(others(b).filter(p => !isM(b) || !isM(p)));
+    if (top && sus(top.id) > 0 && Math.random() < 0.6) lines.push(() => { addSus(top.id, 1); return rnd([`${top.name} 님이 제일 수상해요`, `${top.name} 님 해명 좀 해주세요`, `저는 ${top.name} 님한테 투표할게요`]); });
+    if (b.role === "jester" && Math.random() < 0.6) lines.push(() => { addSus(b.id, 1); return rnd(["전 아무 말도 안 할래요", "흠… 누가 죽든 상관없어요"]); });
+    if (Math.random() < 0.4) lines.push(() => rnd(IDLE));
+    lines.forEach((f, i) => later(() => { if (H.phase === "day" && b.alive && !H.muted.includes(b.id)) routeChat(b, f()); }, T.day * 500, 2000 + i * 6000));
+  }
 }
-function botsDefense() { const a = hp(H.accused); if (a.bot) later(() => routeChat(a, rnd(["저 아니에요! 억울합니다!", "저 죽이면 후회할 거예요", "제 직업 말하면 마피아한테 죽어요…"])), 4000); }
-function botsJury() { for (const b of H.players.filter(p => p.bot && p.alive && p.id !== H.accused)) later(() => hostHandle({t: "h:jury", from: b.id, yes: Math.random() < 0.55}), T.jury * 600); }
+function botVoteTarget(b) {
+  const pool = others(b);
+  if (isM(b)) return topSus(pool.filter(p => !isM(p)));
+  const known = Object.entries(b.know || {}).find(([id, m]) => m && hp(id).alive);
+  if (known) return hp(known[0]);
+  return topSus(pool.filter(p => !(b.know && b.know[p.id] === false)));
+}
+function botsVote() {
+  for (const b of H.players.filter(p => p.bot && p.alive && !H.voteBlock.includes(p.id))) later(() => {
+    if (H.phase !== "vote" || !b.alive) return;
+    let t = botVoteTarget(b);
+    if (!t || (sus(t.id) <= 0 && Math.random() < 0.35)) { const c = Object.entries(tally()).sort((x, y) => y[1] - x[1])[0]; if (c && c[0] !== b.id) t = hp(c[0]); }
+    if (!t) t = rnd(others(b));
+    if (t) hostHandle({t: "h:vote", from: b.id, target: t.id});
+  }, T.vote * 600);
+}
+function botsDefense() {
+  const a = hp(H.accused); if (!a.bot) return;
+  const real = ROLES[a.role];
+  let line;
+  if (!isM(a) && a.role !== "citizen" && a.role !== "jester" && Math.random() < 0.7) { H.claims[a.id] = a.role; addSus(a.id, -3); line = `저 ${real.n}입니다! 저 죽이면 시민 팀 손해예요.`; }
+  else if (a.role === "jester") line = rnd(["글쎄요… 제가 뭘 했는지 맞혀 보세요.", "저 처형하면 후회하실 텐데요? 후후"]);
+  else if (isM(a)) { const fake = rnd(["시민", "군인", "의사"]); line = `저 ${fake}이에요. 마피아 아니라고요!`; addSus(a.id, -1); }
+  else line = rnd(["저 시민이에요, 진짜 억울합니다!", "저 아니에요… 다른 사람 보세요."]);
+  later(() => routeChat(a, line), 2000, 1500);
+}
+function botsJury() {
+  const acc = hp(H.accused);
+  for (const b of H.players.filter(p => p.bot && p.alive && p.id !== H.accused)) later(() => {
+    if (H.phase !== "jury") return;
+    let yes;
+    if (acc.scooped && acc.role === "jester") yes = false;
+    else if (isM(b)) yes = !isM(acc);
+    else if (b.know && acc.id in b.know) yes = b.know[acc.id];
+    else yes = sus(acc.id) >= 2 ? Math.random() < 0.85 : sus(acc.id) <= -2 ? Math.random() < 0.15 : Math.random() < 0.5;
+    hostHandle({t: "h:jury", from: b.id, yes});
+  }, T.jury * 500);
+}
+function learnFromChat(p, text) {
+  // 사람의 발언에서 단서 추출: "OO 마피아" → 의심 증가, "OO 시민" → 감소
+  for (const q of H.players) {
+    if (q.id === p.id || !text.includes(q.name)) continue;
+    if (/마피아|수상|범인/.test(text)) addSus(q.id, /경찰/.test(text) ? 4 : 1);
+    if (/시민 확인|아니에요|믿어/.test(text)) addSus(q.id, -1);
+  }
+  if (/저.*경찰/.test(text)) H.claims[p.id] = "police";
+}
 
 // ---------- 이벤트 ----------
 window.addEventListener("DOMContentLoaded", () => {
@@ -353,4 +440,38 @@ window.addEventListener("DOMContentLoaded", () => {
   $("#copy").onclick = () => { navigator.clipboard?.writeText(location.origin + location.pathname + "#" + me.room); $("#copy").textContent = "복사됨!"; };
   $("#guide").onclick = () => $("#roles").hidden = !$("#roles").hidden;
   $("#roles").innerHTML = Object.entries(ROLES).map(([k, r]) => `<div class="ri"><img src="img/${k}.jpg"><div><b>${r.n}</b> <span class="team ${r.team}">${TEAM_NAME[r.team]}</span><p>${r.d}</p></div></div>`).join("");
+});
+
+// ---------- 연출 ----------
+let AC = null;
+function ac() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} return AC; }
+function beep(f, d, type = "sine", vol = 0.15) {
+  const c = ac(); if (!c) return; const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + d);
+  o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + d);
+}
+function noise(d, vol = 0.4) {
+  const c = ac(); if (!c) return; const b = c.createBuffer(1, c.sampleRate * d, c.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * d / 6));
+  const s = c.createBufferSource(), g = c.createGain(); g.gain.value = vol; s.buffer = b; s.connect(g).connect(c.destination); s.start();
+}
+const BANNER = {night: ["🌙", "밤이 되었습니다"], morning: ["☀️", "아침이 밝았습니다"], day: ["💬", "토론 시간"], vote: ["🗳️", "투표 시간"], defense: ["🎤", "최후의 변론"], jury: ["⚖️", "찬반 투표"], end: ["🏁", "게임 종료"]};
+function phaseFx(s) {
+  const b = BANNER[s.phase]; if (!b) return;
+  const el = $("#banner"); el.innerHTML = `<div>${b[0]}</div><b>${b[1]}</b>${s.phase === "morning" && s.ann?.length ? `<p>${s.ann.map(esc).join("<br>")}</p>` : ""}`;
+  el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+  if (s.phase === "night") { beep(196, 1.2, "triangle"); setTimeout(() => beep(147, 1.6, "triangle"), 400); }
+  else if (s.phase === "morning") { if ((s.ann || []).some(a => /사망|살해/.test(a))) noise(0.6); else [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .5), i * 150)); }
+  else if (s.phase === "jury" || s.phase === "vote") beep(880, .2, "square", .06);
+  else if (s.phase === "end") [392, 523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .6, "triangle"), i * 180));
+}
+function revealRole(role) {
+  const R = ROLES[role]; const el = $("#reveal");
+  el.innerHTML = `<div class="card"><img src="img/${role}.jpg"><h2>${R.n}</h2><span class="team ${R.team}">${TEAM_NAME[R.team]}</span><p>${R.d}</p><button>확인</button></div>`;
+  el.hidden = false; el.querySelector("button").onclick = () => el.hidden = true;
+  beep(330, .3, "triangle"); setTimeout(() => beep(494, .5, "triangle"), 200);
+}
+window.addEventListener("DOMContentLoaded", () => {
+  $("#skip").onclick = () => { send({t: "h:skip"}); $("#skip").hidden = true; };
+  document.addEventListener("pointerdown", () => ac()?.resume(), {once: true});
 });

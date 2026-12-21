@@ -25,3 +25,12 @@ aside #rolecard{background:#1a1722;border-radius:10px;padding:10px;border:1px so
 #roles{position:fixed;inset:20px;overflow:auto;background:#0b0a10f0;border:1px solid #444;border-radius:12px;padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;z-index:9}
 #roles[hidden]{display:none}.ri{display:flex;gap:10px;background:#1a1722;padding:8px;border-radius:8px}.ri img{width:90px;height:90px;border-radius:6px;object-fit:cover}.ri p{margin:4px 0;font-size:13px;color:#bba}
 @media(max-width:900px){main{grid-template-columns:1fr}aside{order:-1}#rolecard{display:flex;gap:10px}#rolecard img{width:90px}#players{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}.av{font-size:24px}#chat{max-height:40vh}}
+select{background:#1a1722;color:#fff;border:1px solid #554d63;border-radius:8px;padding:0 8px;font-size:15px}
+#banner{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;z-index:20;background:#000c;text-align:center;padding:20px}
+#banner div{font-size:80px}#banner b{font-size:44px;color:#f0c060;letter-spacing:4px}#banner p{font-size:20px;line-height:1.7;max-width:700px}
+#banner.show{animation:ban 2.6s ease forwards}@keyframes ban{0%{opacity:0;transform:scale(1.1)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#reveal{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;z-index:30}
+#reveal .card{background:#15121c;border:2px solid #b3242f;border-radius:14px;padding:16px;max-width:340px;text-align:center;animation:flip .8s ease}
+#reveal img{width:100%;border-radius:10px}#reveal h2{margin:10px 0 4px;font-size:30px;color:#f0c060}#reveal p{color:#ccb}
+@keyframes flip{from{transform:perspective(800px) rotateY(90deg)}to{transform:none}}
+body[data-phase=night] #players .pl{box-shadow:0 0 0 1px #223 inset}
