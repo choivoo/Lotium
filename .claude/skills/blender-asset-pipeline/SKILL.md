@@ -28,7 +28,7 @@ description: Lotium 에셋을 Blender Python(bpy)으로 생성할 때의 로우�
 | 주인공 | 6,000 | 3,000 | — |
 | 보스 | 10,000 | 5,000 | — |
 | 건물/퍼즐 시설 외관 | 3,000 | 1,200 | 300 |
-LOD는 Decimate(collapse)로 생성, 메시 이름 접미사 `_LOD0/_LOD1/_LOD2`.
+LOD1/LOD2 수치는 Godot 임포터 자동 LOD(`meshes/generate_lods`)가 목표로 삼는 참고값. Blender에서는 `_LOD0` 만 내보낸다. 원거리 임포스터/HLOD가 필요할 때만 별도 `_far` 메시를 만든다.
 
 ## 콜리전
 - 메시 이름 접미사 `-col`(트라이메시) / `-colonly`(보이지 않는 충돌) / `-convcolonly` 로 Godot 임포트 힌트 사용.

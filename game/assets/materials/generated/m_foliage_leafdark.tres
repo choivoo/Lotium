@@ -1,0 +1,22 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3 uid="uid://bnmrx0udmanhx"]
+
+[ext_resource type="Shader" path="res://shaders/foliage.gdshader" id="1_lguh7"]
+
+[resource]
+resource_name = "M_Foliage_Leafdark"
+render_priority = 0
+shader = ExtResource("1_lguh7")
+shader_parameter/shadow_tint = Color(0.52, 0.58, 0.82, 1)
+shader_parameter/shade_threshold = 0.05
+shader_parameter/shade_softness = 0.03
+shader_parameter/shadow_softness = 0.08
+shader_parameter/rim_strength = 0.35
+shader_parameter/rim_width = 0.72
+shader_parameter/spec_strength = 0.0
+shader_parameter/spec_glossiness = 24.0
+shader_parameter/albedo = Color(0.290196, 0.45098, 0.25098, 1)
+shader_parameter/sway_amount = 0.12
+shader_parameter/sway_start_height = 1.5
+shader_parameter/sway_full_height = 4.5
+shader_parameter/sway_speed = 1.3
+shader_parameter/flutter_amount = 0.03

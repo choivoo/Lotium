@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3 uid="uid://d2p603gxhvyhs"]
+
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="1_iwwas"]
+
+[resource]
+resource_name = "M_Toon_Bark"
+render_priority = 0
+shader = ExtResource("1_iwwas")
+shader_parameter/shadow_tint = Color(0.52, 0.58, 0.82, 1)
+shader_parameter/shade_threshold = 0.05
+shader_parameter/shade_softness = 0.03
+shader_parameter/shadow_softness = 0.08
+shader_parameter/rim_strength = 0.35
+shader_parameter/rim_width = 0.72
+shader_parameter/spec_strength = 0.0
+shader_parameter/spec_glossiness = 24.0
+shader_parameter/albedo = Color(0.419608, 0.290196, 0.207843, 1)
