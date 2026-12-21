@@ -1,15 +1,17 @@
-// Screen-space outline: depth + normal edge detection, applied on a full-screen quad
-// parented to the camera (see src/world/post_outline.tscn). Forward+ only.
-// Works on flat-shaded low-poly meshes where inverted-hull outlines crack.
+// Screen-space outline: depth + normal edge detection on a full-screen quad parented to the
+// camera (src/world/post_outline.gd). Forward+ only. Works on flat-shaded low-poly meshes where
+// inverted-hull outlines crack.
+// It is a pure alpha overlay (no screen texture!) drawn first in the transparent pass
+// (render_priority -128), so water/VFX draw over it. Sampling the screen texture would move it to
+// the end of the transparent pass and erase every transparent object behind it.
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest;
 
-uniform vec4 line_color : source_color = vec4(0.16, 0.12, 0.14, 1.0);
-uniform float line_darken : hint_range(0.0, 1.0) = 0.55; // blend toward darkened scene color
+uniform vec4 line_color : source_color = vec4(0.13, 0.10, 0.12, 1.0);
+uniform float line_opacity : hint_range(0.0, 1.0) = 0.62;
 uniform float thickness = 1.0;
 uniform float depth_threshold = 0.06;
 uniform float normal_threshold = 0.55;
@@ -49,7 +51,6 @@ void fragment() {
 	float edge = max(step(depth_threshold, depth_edge), step(normal_threshold, normal_edge));
 	edge *= 1.0 - smoothstep(fade_start, fade_end, d0);
 
-	vec3 scene = textureLod(screen_tex, uv, 0.0).rgb;
-	vec3 line = mix(line_color.rgb, scene * (1.0 - line_darken), 0.5);
-	ALBEDO = mix(scene, line, edge);
+	ALBEDO = line_color.rgb;
+	ALPHA = edge * line_opacity;
 }

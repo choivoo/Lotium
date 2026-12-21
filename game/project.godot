@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Lotium"
-run/main_scene="res://levels/test/movement_lab.tscn"
+run/main_scene="res://levels/hushwold/hushwold.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
 
 [autoload]

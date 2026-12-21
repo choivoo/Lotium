@@ -35,7 +35,11 @@ LOD1/LOD2 수치는 Godot 임포터 자동 LOD(`meshes/generate_lods`)가 목표
 - 나무는 줄기만 `-convcolonly` 실린더. 등반 가능한 표면은 단순 박스/컨벡스로.
 
 ## 머티리얼 이름 → Godot 매핑
-`M_Toon_<Name>` 은 toon 셰이더로, `M_Foliage_<Name>` 은 바람 셰이더로 임포트 스크립트가 교체. 그 외 이름 금지.
+`M_Toon_<Name>` → toon, `M_Foliage_<Name>` → 바람 셰이더, `M_Terrain_<Name>` → 지형 셰이더. 그 외 이름 금지.
+
+## 지형
+- 하이트맵이 단일 진실 원천. 메시 삼각형 대각선 패턴은 `TerrainWorld._build_faces` 와 반드시 동일 ((i+j) 짝수 → b-c 대각선).
+- 지형 메시는 smooth(공유 정점)로 내보낸다. 각진 면은 셰이더가 화면 미분으로 만든다 (파일 크기 1/3).
 
 ## .glb 내보내기 설정
 ```python

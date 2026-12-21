@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3 uid="uid://dqoj8ifaqg3y2"]
+
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="1_awstu"]
+
+[resource]
+resource_name = "M_Toon_Rock"
+render_priority = 0
+shader = ExtResource("1_awstu")
+shader_parameter/shadow_tint = Color(0.52, 0.58, 0.82, 1)
+shader_parameter/shade_threshold = 0.05
+shader_parameter/shade_softness = 0.03
+shader_parameter/shadow_softness = 0.08
+shader_parameter/rim_strength = 0.35
+shader_parameter/rim_width = 0.72
+shader_parameter/spec_strength = 0.0
+shader_parameter/spec_glossiness = 24.0
+shader_parameter/albedo = Color(0.509804, 0.486274, 0.431373, 1)

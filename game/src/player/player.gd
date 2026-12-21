@@ -5,6 +5,7 @@ extends CharacterBody3D
 signal landed(fall_height: float)
 signal jumped
 signal respawned
+signal teleported(position: Vector3)
 
 @export var config: PlayerConfig
 @export var camera_rig_path: NodePath
@@ -252,6 +253,7 @@ func _on_died(_info: DamageInfo) -> void:
 func teleport(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
+	teleported.emit(pos)
 	state_machine.transition_to(&"Air")
 
 

@@ -60,3 +60,9 @@ game/
 
 ## 물리 레이어 (고정)
 1 world, 2 player, 3 enemy, 4 hitbox, 5 hurtbox, 6 interactable, 7 climbable, 8 water, 9 projectile, 10 element_field
+
+## 렌더링 함정 (실제로 겪은 것)
+- `hint_screen_texture` 를 쓰는 머티리얼은 자동으로 투명 패스 끝에 그려진다 → 전체 화면 패스에 쓰면 물/VFX가 사라짐.
+- depth 텍스처를 읽는 투명 셰이더에 `depth_draw_always` 금지.
+- `--headless` 는 더미 렌더러: 셰이더 전역 uniform 없음, 메시 데이터 없음. 임포트/스크린샷은 `tools/godot_env.sh`(Vulkan lavapipe) 사용. 메시 데이터 검증은 GLTFDocument → ImporterMesh 로.
+- `Vector2.UP` 은 (0, -1) (화면 위). 월드 '위' 의미로 쓰지 말 것.

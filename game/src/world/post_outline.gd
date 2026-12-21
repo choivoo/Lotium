@@ -12,7 +12,7 @@ func _ready() -> void:
 	mesh = quad
 	var mat := ShaderMaterial.new()
 	mat.shader = OUTLINE_SHADER
-	mat.render_priority = 127
+	mat.render_priority = -128  # first in the transparent pass (see shader header)
 	material_override = mat
 	extra_cull_margin = 16384.0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

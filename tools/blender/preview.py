@@ -57,6 +57,8 @@ scene.collection.objects.link(sun)
 
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
+cam.data.clip_end = max(1000.0, radius * 12.0)
+cam.data.clip_start = max(0.05, radius * 0.001)
 d = radius * 2.6
 cam.location = center + Vector((d * 0.8, -d * 0.8, d * 0.35))
 cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()

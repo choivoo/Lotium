@@ -4,11 +4,13 @@ extends EditorScenePostImport
 ## Material naming convention (see blender-asset-pipeline skill):
 ##   M_Toon_<Name>    -> res://shaders/toon.gdshader
 ##   M_Foliage_<Name> -> res://shaders/foliage.gdshader
+##   M_Terrain_<Name> -> res://shaders/terrain.gdshader
 ## One cached ShaderMaterial per Blender material name lives in assets/materials/generated/,
 ## refreshed on every import so palette edits in Blender propagate.
 
 const TOON_SHADER_PATH: String = "res://shaders/toon.gdshader"
 const FOLIAGE_SHADER_PATH: String = "res://shaders/foliage.gdshader"
+const TERRAIN_SHADER_PATH: String = "res://shaders/terrain.gdshader"
 const MATERIAL_DIR: String = "res://assets/materials/generated/"
 
 
@@ -42,8 +44,10 @@ func _convert(source: Material) -> Material:
 		shader_path = TOON_SHADER_PATH
 	elif mat_name.begins_with("M_Foliage_"):
 		shader_path = FOLIAGE_SHADER_PATH
+	elif mat_name.begins_with("M_Terrain_"):
+		shader_path = TERRAIN_SHADER_PATH
 	else:
-		push_warning("[import] material '%s' in %s does not follow M_Toon_/M_Foliage_ naming" % [mat_name, get_source_file()])
+		push_warning("[import] material '%s' in %s does not follow M_Toon_/M_Foliage_/M_Terrain_ naming" % [mat_name, get_source_file()])
 		return null
 	var path: String = MATERIAL_DIR + mat_name.to_snake_case() + ".tres"
 	var mat: ShaderMaterial = null
