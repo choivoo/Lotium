@@ -1,9 +1,9 @@
 """스크랩한 1~8편 데이터 + 4편 원고를 합쳐 wizarding/data/films.json 생성."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-import importlib
+import importlib, importlib.util
 CONTENT = {}
-for n in range(4, 9):
+for n in range(1, 9):
     try:
         CONTENT[f'f{n}'] = getattr(importlib.import_module(f'f{n}_content'), f'F{n}')
     except ModuleNotFoundError:
@@ -57,6 +57,9 @@ def build(F):
 
 films = []
 for f in src['films']:
+    if f['id'] not in CONTENT and importlib.util.find_spec(f"{f['id']}_more"):
+        CONTENT[f['id']] = {k: f[k] for k in ("id", "order", "title", "subtitle", "year", "overview")} | {
+            "chapters": [(c["title"], c.get("summary") or "", [(s["type"], s["interpretive"], s["title"], None, None, None) for s in c["segments"]]) for c in f["chapters"]]}
     if f['id'] in CONTENT:
         f = build(CONTENT[f['id']])
     else:
