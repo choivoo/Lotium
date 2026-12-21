@@ -1,0 +1,21 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+config/name="Lotium"
+config/features=PackedStringArray("4.3", "Forward Plus")
+
+[debug]
+gdscript/warnings/untyped_declaration=2
+
+[layer_names]
+3d_physics/layer_1="world"
+3d_physics/layer_2="player"
+3d_physics/layer_3="enemy"
+3d_physics/layer_4="hitbox"
+3d_physics/layer_5="hurtbox"
+3d_physics/layer_6="interactable"
+3d_physics/layer_7="climbable"
+3d_physics/layer_8="water"
+3d_physics/layer_9="projectile"
+3d_physics/layer_10="element_field"
