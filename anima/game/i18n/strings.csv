@@ -1,0 +1,268 @@
+keys,ko,en
+TITLE_SUB,잃어버린 개척지,The Lost Frontier
+T_NEW,새 게임,New Game
+T_CONTINUE,이어하기,Continue
+T_LANG,언어: 한국어 / English,Language: English / 한국어
+T_QUIT,종료,Quit
+T_OFFLINE,오프라인 플레이,Offline play
+CUS_T,탐험가 만들기,Create Your Explorer
+CUS_HAIR,머리 모양,Hairstyle
+CUS_HAIRC,머리 색,Hair color
+CUS_SKIN,피부 톤,Skin tone
+CUS_EYES,눈 색,Eye color
+CUS_OUTFIT,의상,Outfit
+CUS_START,모험 시작,Begin Adventure
+CUS_BACK,뒤로,Back
+SKIP,건너뛰기 ▶,Skip ▶
+INTRO1,"아주 먼 옛날, '균열'이라 불린 재앙이 에테리아 대륙을 갈라놓았다.","Long ago, a calamity called the Fracture split the continent of Aetheria."
+INTRO2,"갈라진 땅마다 신비한 생명체 '아니마'가 깃들었다. 어떤 아니마는 온화했고, 어떤 아니마는 불안정한 힘에 물들었다.",Mysterious beings called Anima settled in each broken land. Some were gentle. Others were tainted by unstable energy.
+INTRO3,"백 년이 지난 지금, 균열이 다시 꿈틀대기 시작했다.","A century later, the Fracture has begun to stir again."
+INTRO4,"당신은 조사대의 신입 탐험가로서, 변경 마을 하븐폴에 막 도착했다.","You, a rookie explorer of the expedition, have just arrived at the frontier village of Havenfall."
+B_CH1,제1장 · 초록 손길,Chapter 1 · Verdant Reach
+B_CH1_START,하븐폴에 오신 것을 환영합니다,Welcome to Havenfall
+B_CH1_SUB,제1장 완료 — 균열의 첫 실마리를 찾았다,Chapter 1 complete — the first clue to the Fracture
+D_TUT1,"어서 와요, 신입 탐험가님! 저는 조사대 대장 리나예요.","Welcome, rookie! I'm Rina, captain of the expedition."
+D_TUT2,"WASD로 이동, 마우스로 시점, Space 점프(공중에서 한 번 더 누르면 활공), Shift 질주, Ctrl 구르기. 좌클릭 공격, 우클릭 길게 눌러 강공격, F 패링, T 대상 고정이에요.","WASD to move, mouse to look, Space to jump (press again mid-air to glide), Shift to sprint, Ctrl to roll. Left click attacks, hold right click for a heavy attack, F parries, T locks on."
+D_TUT2T,"왼쪽을 끌어 이동, 오른쪽을 밀어 시점을 돌려요. 오른쪽 버튼으로 공격·회피·점프를 할 수 있어요.","Drag the left side to move and the right side to look. Use the right-hand buttons to attack, dodge and jump."
+D_TUT3,준비되면 저한테 말을 걸어 줘요(E). 첫 임무를 알려줄게요!,"Talk to me (E) when you're ready, and I'll give you your first mission!"
+D_R1,균열의 흔적이 동쪽 초원과 남서쪽 고대 유적에서 발견됐어요.,Traces of the Fracture were found in the eastern meadow and the ancient ruins to the southwest.
+D_R2,"혼자서는 위험해요. 아니마와 유대를 맺으면 그들의 힘을 빌리고, 잠시 그 모습으로 변신할 수도 있어요.",It's dangerous alone. Bond with Anima to borrow their strength — you can even transform into them for a while.
+D_R3,"먼저 초원으로 가서 솜이를 만나 봐요. 겁이 많으니 뛰어가지 말고, 열매를 건네주세요.","First, head to the meadow and meet a Somi. They're timid, so don't run at them — offer berries."
+C_R_OK,맡겨 주세요!,Leave it to me!
+C_R_WHY,왜 하필 저예요?,Why me?
+D_R_WHY,"공명석이 당신에게 반응했거든요. 아니마와 마음이 통하는 사람은 흔치 않아요. 자, 초원으로!","The resonance stone reacted to you. People who can connect with Anima are rare. Now, to the meadow!"
+D_R_HINT_m2,초원은 마을 동쪽이에요. 미니맵의 빨간 점을 따라가요.,The meadow is east of the village. Follow the red dot on the minimap.
+D_R_HINT_m3,솜이에게 열매 세 개를 건네면 마음을 열 거예요. 열매는 초원 덤불에서 딸 수 있어요.,Give a Somi three berries and it'll open up. Pick berries from meadow bushes.
+D_R_HINT_m4,북서쪽 숲에 오염된 가시덩이가 늘었어요. 세 마리만 정화해 줘요.,Corrupted Thornlings are spreading in the northwest forest. Purify three of them.
+D_R_HINT_m5,숲 깊은 곳의 불꼬리는 강한 상대만 인정해요. 정정당당히 겨뤄 보세요.,The Flametail deep in the forest only respects the strong. Face it fairly.
+D_R_HINT_m6,이제 남서쪽 고대 유적으로 가요. 균열의 힘이 가장 강한 곳이에요.,"Now head to the ancient ruins in the southwest, where the Fracture's power is strongest."
+D_R_HINT_m7,유적 문은 두 화로에 불을 붙여야 열려요. 불꼬리의 힘을 빌려 봐요.,The ruins' gate opens when both braziers are lit. Borrow Flametail's power.
+D_R_HINT_m8,성소 안에 무언가 거대한 것이 잠들어 있어요… 조심해요.,Something huge sleeps inside the sanctum… be careful.
+D_R_END1,공허의 수호자를 쓰러뜨렸다고요? 정말 대단해요!,You defeated the Hollow Guardian? That's incredible!
+D_R_END2,수호자의 핵에 새겨진 문양… 이건 잊힌 문명 '에테르인'의 문자예요. 균열은 자연재해가 아니었던 거예요.,The sigil on the Guardian's core… it's the script of the forgotten Aetherians. The Fracture was no natural disaster.
+D_R_END3,"다음 단서는 바다 건너 하늘빛 해안에 있을 거예요. 함께 계속 가요, 동료!","The next clue is across the sea on the Azure Coast. Let's keep going, partner!"
+D_R_AFTER,숨 좀 돌려요. 다음 지역은 곧 열릴 거예요. 그동안 아니마들과 유대를 쌓아 두세요.,Catch your breath. The next region opens soon. Strengthen your bonds until then.
+D_M1,어서 오세요! 하븐폴 잡화점입니다. 수정은 좋은 값에 사 드려요.,Welcome to the Havenfall general store! I pay well for crystals.
+C_BUY_POTION,회복약 구매 (25G),Buy potion (25G)
+C_BUY_BERRY,열매 구매 (6G),Buy berry (6G)
+C_SELL,수정 모두 팔기,Sell all crystals
+C_BYE,나가기,Leave
+D_S1,아니마 연구소예요. 새로운 아니마를 만나면 도감에 자동으로 기록돼요.,This is the Anima research station. New Anima are recorded in the encyclopedia automatically.
+D_S2,벌써 이렇게 많이 기록했군요! 연구에 큰 도움이 됩니다.,You've already recorded so many! This helps our research enormously.
+C_DEX,도감 / 파티 보기,View encyclopedia / party
+N_rina,리나,Rina
+N_merchant,상인 도윤,Doyun the Merchant
+N_researcher,연구원 하람,Researcher Haram
+Q_m1,리나와 대화하기,Talk to Rina
+Q_m2,동쪽 초원에 가기,Go to the eastern meadow
+Q_m3,솜이와 유대 맺기 (열매 3개 건네기),Bond with a Somi (give 3 berries)
+Q_m4,오염된 가시덩이 정화하기,Purify corrupted Thornlings
+Q_m5,불꼬리에게 인정받기,Earn the Flametail's respect
+Q_m6,고대 유적에 가기,Reach the ancient ruins
+Q_m7,유적 화로에 불 밝히기,Light the ruin braziers
+Q_m8,공허의 수호자 쓰러뜨리기,Defeat the Hollow Guardian
+Q_m9,리나에게 보고하기,Report to Rina
+Q_s1,[보조] 열매 모으기,[Side] Gather berries
+Q_s2,[보조] 절벽 위 바람깃과 만나기,[Side] Meet the Gustplume on the cliff
+Q_s3,[보조] 거울 호수 찾기,[Side] Find Mirror Lake
+Q_NONE,진행 중인 임무 없음,No active quests
+CR_SOMI,솜이,Somi
+CR_SOMI_D,솜털 덩어리 같은 꽃 아니마. 겁이 많지만 친해지면 상처를 치유해 준다.,"A fluffy flower Anima. Timid, but heals wounds once it trusts you."
+CR_SOMIB,솜꽃이,Somibloom
+CR_SOMI_BD,-,-
+CR_SOMIB_D,솜이가 성장한 모습. 머리에 꽃이 피어 치유력이 강해졌다.,"Somi's evolved form. Flowers bloom on its head, strengthening its healing."
+CR_BUL,불꼬리,Flametail
+CR_BUL_D,꼬리에 불꽃을 단 여우형 아니마. 자존심이 세서 겨뤄 이긴 자만 따른다.,A fox-like Anima with a blazing tail. Proud — it only follows those who beat it.
+CR_BAR,바람깃,Gustplume
+CR_BAR_D,절벽 꼭대기에 사는 새 아니마. 호기심이 많지만 갑작스러운 움직임에 놀란다. 변신하면 하늘을 날 수 있다.,A bird Anima living on cliff tops. Curious but startled by sudden moves. Transform into it to fly.
+EN_THORN,가시덩이,Thornling
+EN_THORN_D,균열 에너지에 오염된 돌 아니마. 가까이 오면 돌진한다.,A stone Anima tainted by Fracture energy. Charges when you get close.
+EN_SPIT,물뿜이,Spitter
+EN_SPIT_D,유적을 떠도는 오염된 물 아니마. 거리를 두고 물탄을 쏜다.,A tainted water Anima in the ruins. Keeps its distance and fires water shots.
+EN_BRUTE,바위괴,Boulderbrute
+EN_BRUTE_D,정면 방어가 단단한 거대 아니마. 강공격으로 방어를 깨거나 뒤를 노려라.,A huge Anima with a tough front guard. Break it with heavy attacks or hit from behind.
+EN_HOLLOW,공허의 수호자,Hollow Guardian
+EN_HOLLOW_D,고대 유적을 지키는 석상 수호자. 가슴의 핵에 균열의 힘이 깃들어 있다.,A stone guardian of the ancient ruins. Fracture energy dwells in its chest core.
+H_MEADOW,초원,Meadow
+H_FOREST,숲,Forest
+H_CLIFF,절벽,Cliff
+H_RUINS,고대 유적,Ancient ruins
+P_TIMID,성격: 소심함,Timid
+P_BRAVE,성격: 용감함,Brave
+P_CURIOUS,성격: 호기심,Curious
+P_CORRUPT,오염됨,Corrupted
+P_BOND,유대 맺기,Bond
+P_CRAFT,제작하기,Craft
+P_REST,휴식 (회복·저장),Rest (heal & save)
+P_TRAIN,훈련,Train
+P_TALK,대화하기,Talk
+P_BRAZIER,화로에 불 붙이기,Light brazier
+P_CHECKPOINT,체크포인트 저장,Save checkpoint
+P_WAYSTONE,이정석,Waystone
+P_PICK,채집하기,Gather
+P_PET,쓰다듬기,Pet
+P_FEED,열매 건네기,Offer a berry
+P_APPROACH,천천히 다가가 손 내밀기,Reach out gently
+R_FIRESTORM,화염 폭풍!,Firestorm!
+R_STEAM,증기 폭발!,Steam burst!
+R_SURGE,성광 감전!,Astral surge!
+R_WILDFIRE,들불!,Wildfire!
+S_burn,화상,Burn
+S_soak,젖음,Soaked
+S_root,속박,Rooted
+S_slow,둔화,Slowed
+S_regen,재생,Regen
+S_shield,보호막,Shield
+IT_BERRY,달콤열매,Sweetberry
+IT_BERRY_D,아니마가 좋아하는 열매.,A berry Anima love.
+IT_CRYSTAL,균열 수정,Fracture crystal
+IT_CRYSTAL_D,균열 에너지가 굳은 수정. 비싸게 팔린다.,Crystallized Fracture energy. Sells well.
+IT_HERB,숲약초,Forest herb
+IT_HERB_D,약재로 쓰이는 풀.,A medicinal herb.
+IT_POTION,회복약,Potion
+IT_POTION_D,체력을 50 회복한다.,Restores 50 HP.
+IT_CHARM,공명 부적,Resonance charm
+IT_CHARM_D,장착 시 공격력 +4.,+4 attack when equipped.
+PL_havenfall,하븐폴,Havenfall
+PL_meadow,햇살 초원,Sunlit Meadow
+PL_forest,속삭이는 숲,Whispering Wood
+PL_ruins,공허의 유적,Hollow Ruins
+PL_cliff,바람 절벽,Gale Cliff
+PL_lake,거울 호수,Mirror Lake
+PLD_havenfall,조사대의 거점 마을,The expedition's base village
+PLD_meadow,솜이들이 뛰노는 평화로운 들판,A peaceful field where Somi play
+PLD_forest,오염의 기운이 감도는 깊은 숲,A deep forest with a tainted air
+PLD_ruins,잊힌 문명의 흔적,Traces of a forgotten civilization
+PLD_cliff,하늘과 가장 가까운 곳,The place closest to the sky
+PLD_lake,하늘을 비추는 고요한 호수,A still lake that mirrors the sky
+B_BOND,유대 성립!,Bond formed!
+B_BOSS_SUB,고대 유적의 파수꾼,Sentinel of the ancient ruins
+B_PHASE,제 %d 국면,Phase %d
+B_PHASE1,-,-
+B_PHASE2,수호자가 천장을 무너뜨린다! 붉은 원을 피하라,The Guardian brings down the ceiling! Avoid the red circles
+B_PHASE3,핵이 폭주한다 — 공격이 빨라진다!,The core goes berserk — attacks speed up!
+B_VICTORY,승리!,Victory!
+B_VICTORY_SUB,공허의 수호자를 쓰러뜨렸다. 리나에게 보고하자.,The Hollow Guardian has fallen. Report to Rina.
+B_DOWN,쓰러졌다…,You fell…
+B_DOWN_SUB,체크포인트에서 다시 일어납니다,Rising again at the checkpoint
+W_clear,☀ 날씨가 맑아졌다,☀ The sky clears
+W_rain,☔ 비가 내리기 시작한다,☔ It starts to rain
+W_fog,🌫 안개가 깔린다,🌫 Fog rolls in
+W_wind,🍃 바람이 거세진다 (활공하기 좋다),🍃 The wind picks up (good for gliding)
+W_storm,⛈ 폭풍이 몰아친다,⛈ A storm breaks
+H_FORM,변신 중: %s,Transformed: %s
+H_COMP,동료,Partner
+H_COUNTER,반격 기회!,Counter chance!
+T_SAVED,저장했습니다.,Game saved.
+ERR_SAVE,저장에 실패했습니다. 저장 공간을 확인해 주세요.,Save failed. Please check your storage.
+ERR_LOAD,세이브 파일이 손상되었거나 호환되지 않아 불러올 수 없습니다. (백업 후 새로 시작합니다),The save file is damaged or incompatible. (Backed up; starting fresh)
+T_NOMAT,재료가 부족합니다.,Not enough materials.
+T_BONDED,%s와(과) 유대를 맺었다!,You bonded with %s!
+T_CLEVEL,%s 레벨 %d!,%s reached level %d!
+T_EVOLVE,%s이(가) %s(으)로 진화했다!,%s evolved into %s!
+T_LEVEL,레벨 업! Lv.%d,Level up! Lv.%d
+T_QDONE,임무 완료: %s,Quest complete: %s
+T_PERFECT,완벽한 회피!,Perfect dodge!
+T_PARRY,패링!,Parry!
+T_NOCOMP,함께하는 아니마가 없습니다.,You have no partner Anima.
+T_NORES,공명 에너지가 부족합니다 (30 필요).,Not enough resonance (30 needed).
+T_BUL_ANGRY,불꼬리가 영역을 지키려 덤벼든다!,The Flametail defends its territory!
+T_BUL_YIELD,불꼬리가 당신의 힘을 인정했다. 다가가 유대를 맺자.,The Flametail acknowledges your strength. Approach to bond.
+T_PET,%s이(가) 기뻐한다. (유대 +1),%s is happy. (Bond +1)
+T_NEED_BERRY,건넬 열매가 없다. 초원 덤불에서 따 오자.,No berries to give. Pick some in the meadow.
+T_BAR_SCARED,바람깃이 놀라 날아올랐다. 천천히 다가가자.,The Gustplume flew off in fright. Approach slowly.
+T_TRAIN,허수아비를 상대로 콤보를 연습했다.,You practiced combos on the dummy.
+T_WAYSTONE,이정석 활성화: %s (지도에서 순간이동 가능),Waystone activated: %s (fast travel from the map)
+T_NEED_FIRE,불 원소가 필요하다. 불꼬리를 동료로 두거나 변신하자.,Fire is needed. Bring the Flametail as partner or transform.
+T_GATE,성소의 문이 열렸다!,The sanctum gate opens!
+T_COOLDOWN,기술 재사용 대기 중,Skill on cooldown
+T_SWITCH,동료 교체: %s,Partner: %s
+T_NOGOLD,골드가 부족합니다.,Not enough gold.
+T_NOSELL,팔 수정이 없습니다.,No crystals to sell.
+T_SOLD,수정을 팔아 %d G를 얻었다.,Sold crystals for %d G.
+T_NOTRAVEL,전투 중에는 순간이동할 수 없습니다.,You can't fast travel during combat.
+M_pause,일시정지,Pause
+M_party,파티·도감,Party & Dex
+M_inventory,가방·제작,Bag & Craft
+M_map,지도,Map
+M_settings,설정,Settings
+M_PAUSED,일시정지,Paused
+M_PLAYTIME,플레이 시간: %d분,Play time: %d min
+M_RESUME,계속하기,Resume
+M_SAVE,저장하기,Save
+M_LOAD,불러오기,Load
+M_TITLE,타이틀로,Title screen
+M_KEYS,조작: WASD 이동 · Space 점프/활공 · Shift 질주 · Ctrl 구르기 · 좌클릭 공격 · 우클릭(길게) 강공격 · F 패링 · T 고정 · E 상호작용 · Q 동료 기술 · R 변신 · 1~3 동료 교체 · Tab 파티 · I 가방 · M 지도 · F5 빠른 저장 · F3 디버그,Controls: WASD move · Space jump/glide · Shift sprint · Ctrl roll · LMB attack · RMB (hold) heavy · F parry · T lock-on · E interact · Q partner skill · R transform · 1-3 switch partner · Tab party · I bag · M map · F5 quicksave · F3 debug
+M_PARTY_T,파티 (최대 3),Party (max 3)
+M_NOPARTY,아직 유대를 맺은 아니마가 없습니다.,You haven't bonded with any Anima yet.
+M_SETACTIVE,함께하기,Make active
+M_SKILL,기술,Skill
+M_FORM,변신 전투,Form style
+M_DEX,아니마 도감 (%d/%d),Anima Encyclopedia (%d/%d)
+M_ELEMENTS,"원소 상성: 불→꽃 · 물→불 · 꽃→물 · 바위→불/바람 · 바람→꽃 · 성광→성광. 반응: 화상+바람=화염 폭풍, 화상+물=증기, 젖음+성광=감전, 속박+불=들불","Elements: Flame>Bloom · Tide>Flame · Bloom>Tide · Stone>Flame/Gale · Gale>Bloom · Astral>Astral. Reactions: Burn+Gale=Firestorm, Burn+Tide=Steam, Soak+Astral=Surge, Root+Flame=Wildfire"
+M_INV_T,가방 — 보유 골드 %d G,Bag — Gold %d G
+M_USE,사용,Use
+M_EQUIP,장착,Equip
+M_UNEQUIP,해제,Unequip
+M_CRAFT_T,제작,Crafting
+M_CRAFT,만들기,Craft
+M_MAP_T,초록 손길 지도,Verdant Reach Map
+M_TRAVEL,순간이동,Fast travel
+M_TRAVEL_HINT,이정석을 활성화하면 이동할 수 있습니다.,Activate waystones to travel.
+M_SET_T,설정,Settings
+SET_LANG,언어,Language
+SET_DIFF,난이도,Difficulty
+SET_QUALITY,그래픽 품질,Graphics quality
+SET_FPS,프레임 제한,Frame limit
+SET_SHAKE,화면 흔들림,Camera shake
+SET_SENS,시점 감도,Look sensitivity
+SET_MUSIC,음악 음량,Music volume
+SET_SFX,효과음 음량,SFX volume
+SET_SUB,자막 크기,Subtitle size
+SET_TOUCH,터치 조작,Touch controls
+SET_TSCALE,터치 버튼 크기,Touch button size
+SET_TALPHA,터치 버튼 투명도,Touch button opacity
+SET_FULL,전체 화면,Fullscreen
+SET_NOTE,그래픽 품질은 다음 지역 진입(또는 재시작) 시 적용됩니다.,Graphics quality applies on next load.
+V_ko,한국어,한국어
+V_en,English,English
+V_easy,쉬움,Easy
+V_normal,보통,Normal
+V_hard,어려움,Hard
+V_low,낮음,Low
+V_medium,중간,Medium
+V_high,높음,High
+V_epic,최상,Epic
+V_auto,자동,Auto
+V_on,켜기,On
+V_off,끄기,Off
+V_true,켜기,On
+V_false,끄기,Off
+E_flame,불꽃,Flame
+E_tide,물결,Tide
+E_gale,바람,Gale
+E_stone,바위,Stone
+E_bloom,꽃,Bloom
+E_astral,성광,Astral
+RA_common,흔함,Common
+RA_uncommon,드묾,Uncommon
+RA_rare,희귀,Rare
+RA_epic,영웅,Epic
+RA_legendary,전설,Legendary
+SK_heal,치유의 솜털,Healing Fluff
+SK_firebite,화염 물기,Flame Bite
+SK_gust,돌풍,Gust
+ST_support,지원형,Support
+ST_melee,근접형,Melee
+ST_flight,비행형,Flight
+TB_ATK,공격,ATK
+TB_HEAVY,강공,HVY
+TB_DODGE,회피,DODGE
+TB_JUMP,점프,JUMP
+TB_COMP,동료,SKILL
+TB_FORM,변신,FORM
+TB_PARRY,패링,PARRY
+TB_INT,상호,USE
+TB_LOCK,고정,LOCK
+TB_SWITCH,교체,SWAP
+TB_MENU,메뉴,MENU
