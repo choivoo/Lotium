@@ -27,6 +27,14 @@ func physics_update(delta: float) -> void:
 	if player.velocity.y <= 0.0:
 		_jump_held_phase = false
 
+	# open glider: jump pressed while falling with enough clearance
+	# (buffer is only consumed when gliding is possible, so near-ground presses stay buffered for landing)
+	if cfg.glide_unlocked and player.velocity.y < 0.0 and player.jump_buffer_timer > 0.0 \
+			and player.stamina.can_use() and player.distance_to_ground() > cfg.glide_min_height:
+		player.consume_jump_buffer()
+		transition_to(&"Glide")
+		return
+
 	player.apply_gravity(delta)
 
 	var input: Vector3 = player.get_move_input()
@@ -36,6 +44,9 @@ func physics_update(delta: float) -> void:
 	player.steer_horizontal(input.normalized() * cap if input.length() > 0.0 else Vector3.ZERO,
 		cfg.air_accel, cfg.air_decel, delta)
 	player.face_direction(input, delta)
+
+	if player.velocity.y < 3.0 and player.try_grab_wall(input):
+		return
 
 	var fall_speed: float = -player.velocity.y
 	player.move()

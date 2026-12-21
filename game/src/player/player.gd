@@ -133,6 +133,58 @@ func move() -> void:
 	move_and_slide()
 
 
+# --- probes ------------------------------------------------------------------
+
+const CHEST_HEIGHT: float = 1.0
+const HEAD_HEIGHT: float = 1.72
+const WALL_PROBE_LENGTH: float = 0.75
+
+## Raycast from `height` along `dir`. Returns {} or {position, normal, collider}.
+func ray(from: Vector3, to: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, collision_mask, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## Returns the wall hit in `dir` at chest height if it is a climbable wall, else {}.
+func probe_wall(dir: Vector3, height: float = CHEST_HEIGHT) -> Dictionary:
+	if dir.length_squared() < 0.0001:
+		return {}
+	var origin: Vector3 = global_position + Vector3.UP * height
+	var hit: Dictionary = ray(origin, origin + dir.normalized() * WALL_PROBE_LENGTH)
+	if hit.is_empty():
+		return {}
+	var n: Vector3 = hit["normal"]
+	if n.y > config.wall_max_normal_y or n.y < config.wall_min_normal_y:
+		return {}
+	var col: Object = hit["collider"]
+	if col is Node and (col as Node).is_in_group(&"unclimbable"):
+		return {}
+	return hit
+
+
+func distance_to_ground(max_dist: float = 50.0) -> float:
+	var hit: Dictionary = ray(global_position + Vector3.UP * 0.1, global_position + Vector3.DOWN * max_dist)
+	return max_dist if hit.is_empty() else global_position.y - (hit["position"] as Vector3).y
+
+
+func facing() -> Vector3:
+	return Vector3(sin(visual.rotation.y), 0.0, cos(visual.rotation.y))
+
+
+## Air/ground -> climb check shared by states. `push` is the desired move direction.
+func try_grab_wall(push: Vector3) -> bool:
+	if push.length() < 0.3 or not stamina.can_use():
+		return false
+	var hit: Dictionary = probe_wall(push)
+	if hit.is_empty():
+		return false
+	var n: Vector3 = hit["normal"]
+	if push.normalized().dot(-Vector3(n.x, 0.0, n.z).normalized()) < 0.55:
+		return false
+	state_machine.transition_to(&"Climb", {"normal": n})
+	return true
+
+
 # --- debug / persistence -----------------------------------------------------
 
 func teleport(pos: Vector3) -> void:

@@ -1,51 +1,5 @@
-extends TestCase
+extends PlayerTestBase
 ## Movement feel contract: these numbers are the tuning targets in PlayerConfig.
-
-const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
-
-var player: Player
-var cfg: PlayerConfig
-
-
-func before_each() -> void:
-	world = Node3D.new()
-	add_child(world)
-	_box(Vector3(0, -0.5, 0), Vector3(60, 1, 60))           # floor top y=0
-	_box(Vector3(0, 2.0, -40), Vector3(6, 4, 20))           # ledge top y=4, spans z -50..-30
-	player = PLAYER_SCENE.instantiate() as Player
-	world.add_child(player)
-	player.global_position = Vector3(0, 0.05, 0)
-	cfg = player.config
-	(player.get_node(^"CameraRig") as CameraRig).set_yaw(0.0)  # forward = -Z, deterministic
-	await physics_frames(10)
-
-
-func after_each() -> void:
-	world.queue_free()
-
-
-func _box(center: Vector3, size: Vector3) -> void:
-	var b := StaticBody3D.new()
-	var s := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	s.shape = shape
-	b.add_child(s)
-	b.position = center
-	world.add_child(b)
-
-
-func _ramp(angle_deg: float, at: Vector3) -> void:
-	var b := StaticBody3D.new()
-	var s := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(4, 0.5, 30)
-	s.shape = shape
-	b.add_child(s)
-	b.position = at
-	b.rotation.x = deg_to_rad(angle_deg)  # rising toward -Z
-	world.add_child(b)
-
 
 func test_spawn_lands_on_ground() -> void:
 	check(player.is_on_floor(), "player grounded after spawn")

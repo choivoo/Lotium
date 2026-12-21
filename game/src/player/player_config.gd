@@ -30,6 +30,26 @@ extends Resource
 @export var sprint_cost_per_sec: float = 18.0
 @export var jump_sprint_cost: float = 6.0
 
+@export_group("Climb")
+@export var climb_speed: float = 1.7
+@export var climb_cost_per_sec: float = 10.0
+@export var climb_jump_distance: float = 1.9
+@export var climb_jump_time: float = 0.28
+@export var climb_jump_cost: float = 20.0
+@export var ground_grab_delay: float = 0.1    ## must push into a wall this long on ground to grab
+@export var wall_max_normal_y: float = 0.5    ## steeper than ~60° counts as a wall
+@export var wall_min_normal_y: float = -0.35  ## slight overhangs are still climbable
+@export var mantle_time: float = 0.32
+
+@export_group("Glide")
+@export var glide_unlocked: bool = true
+@export var glide_min_height: float = 1.6
+@export var glide_speed: float = 7.8
+@export var glide_turn_rate_deg: float = 150.0
+@export var glide_fall_speed: float = 2.1
+@export var glide_cost_per_sec: float = 5.0
+@export var glide_accel: float = 6.0
+
 @export_group("Collision")
 @export var floor_max_angle_deg: float = 48.0
 @export var floor_snap: float = 0.45

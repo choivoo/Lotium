@@ -32,6 +32,7 @@ func _ready() -> void:
 	# high drop tower
 	_box("Tower", Vector3(-24, 10, -24), Vector3(4, 20, 4), Color(0.6, 0.6, 0.68))
 	_marker("TowerTop", Vector3(-24, 21, -24))
+	_updraft(Vector3(-24, 0, -10))
 	_marker("Spawn", Vector3(0, 1, 0))
 	_marker("Steps", Vector3(-14, 1, -6))
 	_marker("Gaps", Vector3(14, 3, -4))
@@ -86,6 +87,30 @@ func _ramp(angle_deg: float, base: Vector3) -> void:
 	body.add_child(mi)
 	_geo.add_child(body)
 	_label("%d°" % int(angle_deg), base + Vector3(0, 1.2, -0.5))
+
+
+func _updraft(pos: Vector3) -> void:
+	var u := UpdraftArea.new()
+	u.name = "Updraft"
+	u.position = pos
+	u.radius = 3.5
+	_geo.add_child(u)
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 3.5
+	cyl.bottom_radius = 3.5
+	cyl.height = u.height
+	mi.mesh = cyl
+	mi.position.y = u.height * 0.5
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.72, 0.9, 0.66, 0.18)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	u.add_child(mi)
+	_label("updraft", pos + Vector3(0, 2.0, 0))
 
 
 func _marker(n: String, pos: Vector3) -> void:

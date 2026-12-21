@@ -2,11 +2,13 @@ extends State
 ## Idle / walk / run / sprint on the floor.
 
 var player: Player
+var _push_time: float = 0.0
 
 
 func enter(_previous: StringName, _msg: Dictionary) -> void:
 	player = actor as Player
 	player.last_floor_y = player.global_position.y
+	_push_time = 0.0
 
 
 func physics_update(delta: float) -> void:
@@ -35,6 +37,14 @@ func physics_update(delta: float) -> void:
 		player.move()
 		transition_to(&"Air", {"jumped": true})
 		return
+
+	# run into a wall for a moment -> start climbing (BotW-style auto grab, with anti-snag delay)
+	if tilt > 0.5 and not player.probe_wall(dir).is_empty():
+		_push_time += delta
+		if _push_time >= cfg.ground_grab_delay and player.try_grab_wall(input):
+			return
+	else:
+		_push_time = 0.0
 
 	player.velocity.y = -0.1  # keep contact so floor snapping/slope detection stay stable
 	player.move()
