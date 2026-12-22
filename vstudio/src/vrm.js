@@ -36,7 +36,12 @@ export class Avatar {
     const box = new THREE.Box3().setFromObject(a.scene), h = a.bones.hips; a.height = Math.max(.01, box.max.y - box.min.y);
     if (!v1 && !v0) { const s = 1.6 / a.height; a.root.scale.setScalar(s); a.root.position.y = -box.min.y * s; a.height = 1.6; }
     a.root.updateMatrixWorld(true); a.hipH = h ? h.node.getWorldPosition(new V3()).y : 1;
-    a.headY = a.bones.head ? a.bones.head.node.getWorldPosition(new V3()).y : a.height * .85; a.springs.reset(); return a;
+    a.headY = a.bones.head ? a.bones.head.node.getWorldPosition(new V3()).y : a.height * .85; a.springs.reset();
+    // 팔이 머리·몸을 뚫지 않게 할 때 쓰는 체형 치수
+    const W = n => a.bones[n]?.node.getWorldPosition(new V3()), hd = W('head'); a.geo = null; if (hd) { const g = { hd, hc: hd.clone(), hr: Math.min(.2, Math.max(.09, (a.height - hd.y) * .42)) * 1 }; g.hc.y += g.hr * .8; let ok = true; for (const s of ['left', 'right']) { const u = W(s + 'UpperArm'), l = W(s + 'LowerArm'), h = W(s + 'Hand'); if (u && l && h) g[s] = { s: u, u: u.distanceTo(l), l: l.distanceTo(h) }; else ok = false; } if (ok) a.geo = g;
+      let f = g.hr, w = g.hr; const p = new V3(); a.scene.traverse(m => { const P = m.isMesh && m.geometry.attributes.position; if (!P) return; for (let i = 0; i < P.count; i += 7) { m.getVertexPosition(i, p).applyMatrix4(m.matrixWorld); if (p.y < hd.y + g.hr * .2 || p.y > g.hc.y + g.hr) continue; if (Math.abs(p.x - hd.x) < g.hr * .8) f = Math.max(f, p.z - g.hc.z); if (Math.abs(p.z - hd.z) < g.hr * .5) w = Math.max(w, Math.abs(p.x - hd.x)); } });
+      g.hf = Math.min(f, g.hr * 2.6); g.hw = Math.min(w, g.hr * 1.8); }
+    return a;
   }
 
   async _materials(parser, J, v0) {

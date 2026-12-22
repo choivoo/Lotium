@@ -34,7 +34,7 @@ async function setMood() {                                                    //
 }
 // ---------- 모델 ----------
 async function load(buf, name, isDef = false) {
-  const a = await Avatar.load(buf); if (av) av.dispose(); av = a; defModel = isDef; scene.add(a.root); a.springs.gain = S.sway; 
+  const a = await Avatar.load(buf); if (av) av.dispose(); av = a; so.geo = a.geo; defModel = isDef; scene.add(a.root); a.springs.gain = S.sway; 
   so.apply(a, .016, false); a.update(.016); a.springs.reset(); frame(); await setMood(); $('#mname').textContent = (a.meta.name || name) + ' · ' + a.kind; $('#emos').querySelectorAll('[data-emo]').forEach(b => b.disabled = !a.has(b.dataset.emo)); const miss = ['head', 'neck', 'leftUpperArm'].filter(k => !a.bones[k]); if (miss.length) toast('이 파일에는 사람형 뼈대 정보가 없어 일부만 움직입니다. VRM 파일을 권장합니다.', 6000); return a;
 }
 async function openFile(f) {

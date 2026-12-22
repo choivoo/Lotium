@@ -31,7 +31,7 @@ export class Solver {
       const a = this.arm[s], u = (s === 'left') !== M, i = u ? 11 : 12; a.vis = false; if (!P) continue;                // MediaPipe 11/13/15 = 사용자의 왼팔
       const sh = P.w[i], el = P.w[i + 2], wr = P.w[i + 4], S = P.s; if ((S[i + 2].visibility ?? 1) < .5 || (S[i + 4].visibility ?? 1) < .45 || S[i + 4].y > 1.03) continue;
       const ls = v(P.w[11]), rs = v(P.w[12]), ax = (M ? rs.clone().sub(ls) : ls.clone().sub(rs)).setY(0).normalize(); a.vis = true;   // 어깨선 기준으로 몸통 회전 제거
-      const un = new Q().setFromUnitVectors(ax, new V3(1, 0, 0)); const U = v(el).sub(v(sh)).applyQuaternion(un).normalize(), W = v(wr).sub(v(el)).applyQuaternion(un).normalize(), T = new V3(s === 'left' ? 1 : -1, 0, 0);
+      const un = new Q().setFromUnitVectors(ax, new V3(1, 0, 0)); const U = v(el).sub(v(sh)).applyQuaternion(un).normalize(), W = v(wr).sub(v(el)).applyQuaternion(un).normalize(), T = new V3(s === 'left' ? 1 : -1, 0, 0); this._clear(s, U, W);
       const qu = new Q().setFromUnitVectors(T, U), Dl = new Q().setFromUnitVectors(U, W).multiply(qu); a.tu = qu; a.tl = qu.clone().invert().multiply(Dl); a.th = ID.clone(); a.curl = null;
       let best = null, bd = .16; for (const h of res.hands || []) { const d = Math.hypot(h.s[0].x - S[i + 4].x, h.s[0].y - S[i + 4].y); if (d < bd) { bd = d; best = h; } }
       if (best) {
@@ -40,6 +40,16 @@ export class Solver {
         const tw = new Q(q.x, 0, 0, q.w).normalize(), half = ID.clone().slerp(tw, .5); a.tl.multiply(half); a.th = half.clone().invert().multiply(q);    // 손목 비틀림의 절반은 아래팔이 나눠 가짐
         const ang = (i, j, k) => w[j].clone().sub(w[i]).angleTo(w[k].clone().sub(w[j])); a.curl = FN.map((_, f) => { const b = 5 + f * 4; return [ang(0, b, b + 1), ang(b, b + 1, b + 2), ang(b + 1, b + 2, b + 3)].map(x => Math.min(1.6, x)); }); a.curl.push([ang(1, 2, 3), ang(2, 3, 4)].map(x => Math.min(1.2, x)));
       }
+    }
+  }
+  /** 카메라는 깊이를 잘 모른다: 팔이 머리나 몸통 속·뒤로 들어가면 앞으로 밀어낸다 */
+  _clear(s, U, W) {
+    const g = this.geo, a = g?.[s]; if (!a) return; const { hc, hr, hf, hw } = g, sw = Math.abs(a.s.x), p = new V3();
+    const inv = this.tHead.clone().invert(), h = new V3(), piv = g.hd;   // 기울인 머리 기준으로 판정
+    const need = p => { let z = -9; h.copy(p).sub(piv).applyQuaternion(inv).add(piv); const hx = (h.x - hc.x) / (hw * 1.1), hy = (h.y - hc.y) / (hr * 1.6), r = hx * hx + hy * hy; if (r < 1) z = p.z + (hc.z + hf * Math.pow(1 - r, .3) + .055 - h.z); const bx = (p.x - hc.x) / (sw * 1.25); if (p.y < a.s.y && bx * bx < 1) z = Math.max(z, a.s.z + hr * .85 * Math.sqrt(1 - bx * bx) + .03); return z; };
+    for (let n = 0; n < 14; n++) {
+      let v = 0, at = 1; for (const t of [.35, .7, 1, 1.3]) { p.copy(a.s).addScaledVector(U, a.u).addScaledVector(W, a.l * t); const d = need(p) - p.z; if (d > v) { v = d; at = t; } }
+      if (v < .004) break; W.z += v / (a.l * at) * .8; U.z += v / a.u * .5; W.normalize(); U.normalize();
     }
   }
   setDance(d) { this.dance = d; this.danceT = 0; }
