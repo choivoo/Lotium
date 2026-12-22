@@ -85,3 +85,7 @@ cv.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('그래
 resize(); fr(); camUI(); $('#bgcolor').value = S.color; setBg(); requestAnimationFrame(tick);
 loadDefault().then(() => { $('#boot').remove(); }).catch(e => { console.error(e); $('#boot p').textContent = '기본 캐릭터를 불러오지 못했습니다. 새로고침하거나 가지고 있는 파일을 열어 주세요.'; $('#boot').classList.add('fail'); setTimeout(() => $('#boot')?.remove(), 5000); });
 window.__vs = { tr, so, V, S, frame, openFile, get av() { return av; } };
+// 무료 호스팅 배지가 버튼을 가리지 않도록 메뉴를 배지 위로 올린다
+{ const root = document.documentElement, nav = $('nav'), fit = () => { const r = document.getElementById('nl-badge-frame')?.getBoundingClientRect(), on = r && r.height > 4 && r.bottom > innerHeight - 90;
+  root.style.setProperty('--badge', (on ? Math.ceil(innerHeight - r.top) : 0) + 'px'); if (nav.offsetHeight) root.style.setProperty('--nav', nav.offsetHeight + 'px'); };
+  new MutationObserver(fit).observe(document.body, { childList: true }); new ResizeObserver(fit).observe(nav); addEventListener('resize', fit); setInterval(fit, 1500); fit(); }
