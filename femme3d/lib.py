@@ -24,19 +24,20 @@ def curve(pts):
 # ---------------- 팔레트: (기본색, 그림자색) A=컨셉 정면도, B=영상 속 취한 상태 ----------------
 def H(h): return tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
 PAL = {
- 'skin':   ('FFE9E3', 'F7BDB9', 'E79CA6', 'C96F86'), 'skinsh': ('F7BDB9', 'EFA5A8', 'C96F86', 'AE5870'),
- 'hair':   ('FFE6EC', 'F5C2D0', 'E0708F', 'B84A72'), 'hairin': ('E88BA3', 'CC6787', 'EDE9F2', 'B9AFC6'),
- 'streak': ('FFFFFF', 'DFD5E0', 'F2F0F6', 'B9AFC6'), 'hairdk': ('D0708C', 'B4557A', '8E2F55', '702345'),
- 'dark':   ('5B5A5E', '3C3A41', '4A3F4C', '2D2431'), 'dark2':  ('4B4A4F', '313036', '3B313E', '241C28'),
- 'black':  ('2A292D', '19181C', '241D27', '140F17'), 'shirt':  ('C9C8CC', '9A92A3', 'A79AAC', '766A80'),
- 'purple': ('8A7F92', '6E6379', '6F6078', '55485F'), 'glove':  ('F1F0F3', 'BDB5C6', 'CFC6D6', '968AA2'),
- 'grey':   ('BDBCC0', '8D8A94', '9C92A2', '6E6478'), 'white':  ('FFFFFF', 'FFFFFF', 'EFE6EE', 'EFE6EE'),
- 'ink':    ('16141A',)*4, 'eyewhite': ('FBF6F6', 'FBF6F6', 'F3DDE2', 'F3DDE2'),
- 'iris':   ('E8264F', 'E8264F', 'D01E48', 'D01E48'), 'irishl': ('FFC3D0', 'FFC3D0', 'FFB3C4', 'FFB3C4'),
- 'irisdk': ('9B1236', '9B1236', '86102F', '86102F'), 'tongue': ('D4506A', 'D4506A', '9E2E4C', '9E2E4C'),
- 'blush':  ('F39AA0', 'F39AA0', 'C24A62', 'C24A62'), 'stitch': ('D9D8DC', 'BDBAC4', 'BDB2C2', '978BA0'),
- 'bell':   ('ECEBEE', 'A9A4B0', 'C6BDCB', '877B92'), 'nailp': ('E8708C', 'C75070', 'D85A7A', 'A84060'),
- 'patch':  ('77757B', '55535A', '5F5362', '40354A')}
+ 'skin':   ('EAA6A6', 'CF7F88', 'DE9296', 'BC6A7A'), 'skinsh': ('CB7C83', 'B96A74', 'BC6A7A', 'A45868'),
+ 'hair':   ('DB8197', 'BC617E', 'D0708F', 'A84E72'), 'hairin': ('C56B87', 'A9506F', 'B85A7C', '954264'),
+ 'hairtip': ('FFE8EC', 'F2BECB', 'F3E4EE', 'CDB4C8'), 'streak': ('D3D3D1', 'A9A6AB', 'DCD6DE', 'A89FB0'), 'hairdk': ('9A3F5E', '7C2E4B', '8E2F55', '702345'),
+ 'dark':   ('332C31', '201B20', '3A2F39', '241B24'), 'dark2':  ('51434B', '382E35', '463947', '2D2330'),
+ 'black':  ('1D181C', '120E12', '1D161C', '110C11'), 'shirt':  ('716A70', '565056', '6E6070', '534657'),
+ 'purple': ('CDB4BA', 'A8939C', 'A797A8', '81717F'), 'glove':  ('DAD3D8', 'A59BA7', 'CFC6D6', '968AA2'),
+ 'grey':   ('85727C', '655560', '7F6E7E', '5D4E5E'), 'white':  ('F6F1F2', 'F6F1F2', 'EFE6EE', 'EFE6EE'), 'horn': ('A79EA6', '7B727C', '968A98', '6A5F6E'), 'hornd': ('4A4247', '332C32', '43373F', '2C232B'),
+ 'skirt':  ('41363C', '2A2227', '3D313B', '261D26'), 'frill':  ('574850', '3A2F36', '4D3F4B', '30252F'), 'shine': ('9D8A91', '7A6870', '8C7886', '685766'), 'stock': ('64515B', '4A3B44', '584755', '3F313D'),
+ 'ink':    ('0E0A0D',)*4, 'eyewhite': ('DAD4D6', 'DAD4D6', 'C4B4BE', 'C4B4BE'),
+ 'iris':   ('F2426C', 'F2426C', 'E02A58', 'E02A58'), 'irishl': ('FFB9C8', 'FFB9C8', 'FFB3C4', 'FFB3C4'),
+ 'irisdk': ('B21C46', 'B21C46', '94143A', '94143A'), 'tongue': ('D4506A', 'D4506A', '9E2E4C', '9E2E4C'),
+ 'blush':  ('C4566A', 'C4566A', 'AC3F58', 'AC3F58'), 'stitch': ('B3ABB0', '968D94', 'A99DAC', '857989'),
+ 'bell':   ('A8A3AB', '77717C', '9A90A0', '6B6172'), 'nailp': ('F0587E', 'C83C62', 'D85A7A', 'A84060'),
+ 'patch':  ('8B7C84', '695B64', '776778', '55475A')}
 def lin(c): return tuple(x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4 for x in c) + (1.,)
 
 def toon_group():
@@ -180,20 +181,17 @@ def tube(mb, pts, r, col, w, n=8, m=None, sh=0., cap=True, th=1., front=V(0, -1,
     ww = (lambda i, j: w(ts[i])) if callable(w) else w; cc = (lambda i, j: col((ts[i]+ts[min(i+1, m-1)])/2)) if callable(col) else col
     mb.grid([[lo.p(t, 2*math.pi*j/n) for j in range(n)] for t in ts], cc, ww, wrap=True, cap=(cap, cap), sh=sh, th=th, flip=True); return lo
 
-def lock(mb, pts, width, w, col='hair', col_in=None, thick=.35, bend=.35, out=None, n=22, sh=0., prof=None, tipcol=None, twist=0.):
-    """머리카락 가닥: 뿌리는 둥글고 끝은 뾰족한 렌즈 단면. out(p)->바깥 방향"""
-    c = curve(pts); out = out or (lambda p: V(p[0], p[1]-.05, .0)); K = 6
-    prof = prof or (lambda t: (ss(-.25, .3, t)) * (1 - ss(.45, 1.02, t)**1.15) + .012); P = []; ts = np.linspace(0, 1, n)
-    for t in ts:
-        e = 2e-3; d = unit(c(min(t+e, 1)) - c(max(t-e, 0))); q = c(t); o = out(q); o = unit(o - d*np.dot(o, d)); x = np.cross(d, o)
-        if twist: a = twist*t; o, x = o*math.cos(a)+x*math.sin(a), x*math.cos(a)-o*math.sin(a)
-        W = width*prof(t); row = []
-        for s in np.linspace(-1, 1, K+1): row.append(q + x*W*s + o*W*(thick*(1-s*s) - bend*s*s))
-        for s in np.linspace(1, -1, K+1)[1:-1]: row.append(q + x*W*s + o*W*(-.12*(1-s*s) - bend*s*s))
-        P.append(row)
-    ci = col_in or col
-    def cc(i, j):
-        if tipcol and ts[i] > tipcol[1] + .05*math.sin(j*2.1): return tipcol[0]
-        return col if j < K else ci
-    ww = (lambda i, j: w(ts[i], P[i][j])) if callable(w) else w
-    mb.grid(P, cc, ww, wrap=True, sh=sh, cap=(True, True), th=lambda i, j: .35+.65*min(1, 4*(1-ts[i])))
+def lock(mb, pts, width, w, col='hair', col_in=None, thick=.35, bend=.35, out=None, n=24, sh=0., prof=None, tip=None, lines=()):
+    """머리카락 가닥. tip=(색, 경계 t, 불꽃 진폭, 위상): 격자 행을 경계 곡선에 맞춰 휘어 매끈한 투톤을 만든다. lines=((옆위치, t0, t1),..) 손그림 결"""
+    c = curve(pts); out = out or (lambda p: V(p[0], p[1]-.05, .0)); K = 8
+    prof = prof or (lambda t: (ss(-.25, .3, t)) * (1 - ss(.45, 1.02, t)**1.15) + .012); fl = [(s, 1) for s in np.linspace(-1, 1, K+1)]+[(s, -1) for s in np.linspace(1, -1, K+1)[1:-1]]
+    def pt(t, s, f, off=0.):
+        e = 2e-3; d = unit(c(min(t+e, 1)) - c(max(t-e, 0))); q = c(t); o = out(q); o = unit(o - d*np.dot(o, d)); x = np.cross(d, o); W = width*prof(t)
+        return q + x*W*s + o*(W*((thick if f > 0 else -.12)*(1-s*s) - bend*s*s)+off)
+    if tip: nb = max(2, int(n*tip[1])); B = [min(.93, max(.08, tip[1]+tip[2]*math.sin(s*2.6+tip[3])*(1.2-.4*abs(s)))) for s, f in fl]; T = lambda i, j: B[j]*i/nb if i <= nb else B[j]+(1-B[j])*(i-nb)/(n-1-nb)
+    else: nb = n; T = lambda i, j: i/(n-1)
+    P = [[pt(T(i, j), *fl[j]) for j in range(len(fl))] for i in range(n)]; ci = col_in or col
+    ww = (lambda i, j: w(T(i, j), P[i][j])) if callable(w) else w
+    mb.grid(P, lambda i, j: tip[0] if i >= nb else (col if j < K else ci), ww, wrap=True, sh=sh, cap=(True, True), th=lambda i, j: .3+.7*min(1, 4*(1-T(i, j))))
+    for s0, t0, t1 in lines:
+        Q = [pt(t, s0*(1-.5*(t-t0)), 1, .002) for t in np.linspace(t0, t1, 7)]; tube(mb, Q, lambda t: .0036*math.sin(math.pi*min(.97, .12+t*.85))+.0008, 'ink', (lambda t: w(t0+(t1-t0)*t, Q[int(t*6)])) if callable(w) else w, n=5, th=0., sh=1, m=14)

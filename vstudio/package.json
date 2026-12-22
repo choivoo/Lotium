@@ -1,0 +1,1 @@
+{"name":"vstudio","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"@mediapipe/tasks-vision":"^1.5.0","esbuild":"^0.28.2","three":"^0.188.0"}}
