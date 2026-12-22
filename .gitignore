@@ -1,0 +1,7 @@
+# 다른 브랜치 프로젝트의 빌드 산출물/캐시
+/anima/build/
+/build/
+/shotgame/build/
+.godot/
+.netlify/
+__pycache__/
